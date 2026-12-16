@@ -56,10 +56,10 @@
     // Data Source: Panel Presets
     // ==========================================
     const DEFAULT_PANEL_PRESETS = [
-      { manufacturer: "Aiko Energy Japan", model: "AIKO-G640-MCH72Dｗ", vmp: 45.11, imp: 14.19, pmax: 640, voc: 54.3, isc: 14.96, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.26 },
+      { manufacturer: "Aiko Energy Japan", model: "AIKO-G640-MCH72Dw", vmp: 45.11, imp: 14.19, pmax: 640, voc: 54.3, isc: 14.96, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.26 },
       { manufacturer: "Aiko Energy Japan", model: "AIKO-A615-MAH72Mw", vmp: 45.51, imp: 13.51, pmax: 615, voc: 53.7, isc: 14.09, tempCoeffVoc: -0.24, tempCoeffIsc: 0.05, tempCoeffPmax: -0.26 },
-      { manufacturer: "Chint New Energy", model: "CHSM78N(DG)/F-BH635", vmp: 46.62, imp: 13.62, pmax: 635, voc: 56.41, isc: 14.27, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
-      { manufacturer: "Chint New Energy", model: "CHSM78N(DG)/F-BH650", vmp: 47.12, imp: 13.8, pmax: 650, voc: 57.01, isc: 14.51, tempCoeffVoc: -0.29, tempCoeffIsc: 0.36, tempCoeffPmax: -0.29 },
+      { manufacturer: "Chint New Energy", model: "CHSM78N(DG)/F-BH635", vmp: 46.62, imp: 13.62, pmax: 635, voc: 56.41, isc: 14.27, tempCoeffVoc: -0.29, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
+      { manufacturer: "Chint New Energy", model: "CHSM78N(DG)/F-BH650", vmp: 47.12, imp: 13.8, pmax: 650, voc: 57.01, isc: 14.51, tempCoeffVoc: -0.29, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
       { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-575", vmp: 42.94, imp: 13.39, pmax: 575, voc: 51.1, isc: 14.19, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
       { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-580", vmp: 43.11, imp: 13.45, pmax: 580, voc: 51.3, isc: 14.28, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
       { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-585", vmp: 43.27, imp: 13.52, pmax: 585, voc: 51.5, isc: 14.36, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
@@ -68,21 +68,21 @@
       { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB600", vmp: 43.78, imp: 13.7, pmax: 600, voc: 52.1, isc: 14.61, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
       { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB605", vmp: 43.95, imp: 13.77, pmax: 605, voc: 52.3, isc: 14.7, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
       { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB610", vmp: 44.12, imp: 13.83, pmax: 610, voc: 52.5, isc: 14.78, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
-      { manufacturer: "JASOLAR", model: "JAM66D46710/LB", vmp: 48.6, imp: 17.4, pmax: 710, voc: 48.6, isc: 18.51, tempCoeffVoc: -0.29, tempCoeffIsc: 0.045, tempCoeffPmax: -0.30 },
-      { manufacturer: "Leapton Energy", model: "LP182*182-M-78-MH-600W", vmp: 45.2, imp: 13.27, pmax: 600, voc: 54.1, isc: 14.08, tempCoeffVoc: -0.28, tempCoeffIsc: 0.36, tempCoeffPmax: -0.35 },
+      { manufacturer: "JASOLAR", model: "JAM66D46-710/LB", vmp: 40.8, imp: 17.4, pmax: 710, voc: 48.6, isc: 18.51, tempCoeffVoc: -0.25, tempCoeffIsc: 0.045, tempCoeffPmax: -0.29 },
+      { manufacturer: "Leapton Energy", model: "LP182*182-M-78-MH-600W", vmp: 45.2, imp: 13.27, pmax: 600, voc: 54.1, isc: 14.08, tempCoeffVoc: -0.28, tempCoeffIsc: 0.05, tempCoeffPmax: -0.35 },
       { manufacturer: "Leapton Energy", model: "LP182*182-M-78-NB-620W", vmp: 45.76, imp: 13.55, pmax: 620, voc: 55.61, isc: 14.09, tempCoeffVoc: -0.3, tempCoeffIsc: 0.046, tempCoeffPmax: -0.30 },
       { manufacturer: "LONGi Solar Technology", model: "LR7-72HGD-615M", vmp: 44.22, imp: 13.91, pmax: 615, voc: 52.66, isc: 14.77, tempCoeffVoc: -0.28, tempCoeffIsc: 0.045, tempCoeffPmax: -0.28 },
       { manufacturer: "LONGi Solar Technology", model: "LR7-72HGD-610M", vmp: 44.11, imp: 13.83, pmax: 610, voc: 52.55, isc: 14.69, tempCoeffVoc: -0.28, tempCoeffIsc: 0.045, tempCoeffPmax: -0.28 },
       { manufacturer: "LONGi Solar Technology", model: "LR5-72HGD-590M", vmp: 43.44, imp: 13.59, pmax: 590, voc: 51.63, isc: 14.38, tempCoeffVoc: -0.28, tempCoeffIsc: 0.045, tempCoeffPmax: -0.35 },
-      { manufacturer: "LONGi Solar Technology", model: "LR-7-72HYD-660M", vmp: 44.85, imp: 14.72, pmax: 660, voc: 54, isc: 15.41, tempCoeffVoc: -0.26, tempCoeffIsc: "", tempCoeffPmax: -0.28 },
+      { manufacturer: "LONGi Solar Technology", model: "LR7-72HYD-660M", vmp: 44.85, imp: 14.72, pmax: 660, voc: 54, isc: 15.41, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.28 },
       { manufacturer: "XSOL", model: "XLN108-460S", vmp: 33.17, imp: 13.87, pmax: 460, voc: 39.7, isc: 14.64, tempCoeffVoc: -0.29, tempCoeffIsc: 0.045, tempCoeffPmax: -0.30 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6W-580TB-AG", vmp: 43.1, imp: 13.46, pmax: 580, voc: 52.2, isc: 13.93, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6W-560TB-AG", vmp: 42.3, imp: 13.24, pmax: 560, voc: 51.4, isc: 13.69, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-565TB-AG", vmp: 42.5, imp: 13.3, pmax: 565, voc: 51.6, isc: 13.3, tempCoeffVoc: 0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
+      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-565TB-AG", vmp: 42.5, imp: 13.3, pmax: 565, voc: 51.6, isc: 13.75, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6W-575TB-AG", vmp: 42.9, imp: 13.41, pmax: 575, voc: 52, isc: 13.88, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6R-440T", vmp: 32.4, imp: 13.59, pmax: 440, voc: 39.4, isc: 14.01, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6W-570TB-AG", vmp: 42.7, imp: 13.35, pmax: 570, voc: 51.8, isc: 13.81, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-585T", vmp: 43.3, imp: 13.52, pmax: 585, voc: 52.4, isc: 14, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
+      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-585T", vmp: 43.3, imp: 13.52, pmax: 585, voc: 52.4, isc: 14, tempCoeffVoc: -0.29, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6W-585T (AG)", vmp: 43.3, imp: 13.52, pmax: 585, voc: 52.4, isc: 14, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6R-415MS", vmp: 31.4, imp: 13.23, pmax: 415, voc: 37.4, isc: 14.09, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.34 },
       { manufacturer: "カナディアンソーラージャパン", model: "CS6.1-72TB-610", vmp: 44.4, imp: 13.74, pmax: 610, voc: 52.2, isc: 14.66, tempCoeffVoc: -0.29, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
@@ -107,7 +107,7 @@
       { manufacturer: "ジンコ・ソーラージャパン", model: "JKM585N-72HL4-BDV-J", vmp: 44.02, imp: 13.29, pmax: 585, voc: 52.7, isc: 14.01, tempCoeffVoc: -0.25, tempCoeffIsc: 0.045, tempCoeffPmax: -0.29 },
       { manufacturer: "ジンコ・ソーラージャパン", model: "JKM590N-72HL4-BDV-J", vmp: 44.17, imp: 13.36, pmax: 590, voc: 52.9, isc: 14.07, tempCoeffVoc: -0.29, tempCoeffIsc: 0.8, tempCoeffPmax: -0.29 },
       { manufacturer: "ジンコ・ソーラージャパン", model: "JKM635N-78HL4-BDV-J", vmp: 47.86, imp: 13.27, pmax: 635, voc: 57.21, isc: 13.92, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM720N-66HL5-BDV", vmp: 40.89, imp: 17.61, pmax: 720, voc: 49.04, isc: 18.67, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
+      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM720N-66HL5-BDV", vmp: 40.89, imp: 17.61, pmax: 720, voc: 49.04, isc: 18.67, tempCoeffVoc: -0.29, tempCoeffIsc: 0.045, tempCoeffPmax: -0.29 },
       { manufacturer: "トリナソーラージャパン", model: "TSM-590NEG19RC.20", vmp: 39.7, imp: 14.86, pmax: 590, voc: 47.8, isc: 15.72, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
       { manufacturer: "トリナソーラージャパン", model: "TSM-595NEG19RC.20", vmp: 40, imp: 14.89, pmax: 595, voc: 48.1, isc: 15.76, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
       { manufacturer: "トリナソーラージャパン", model: "TSM-600NEG19RC.20", vmp: 40.3, imp: 14.91, pmax: 600, voc: 48.4, isc: 15.8, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
@@ -2702,7 +2702,7 @@
                 </button>
                 <div className="hidden md:block text-xs text-slate-400 text-right">
                   <p>Last Updated: 2026.12.16</p>
-                  <p>Version 1.5.1</p>
+                  <p>Version 1.5.2</p>
                 </div>
               </div>
             </div>
