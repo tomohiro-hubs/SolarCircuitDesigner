@@ -1296,9 +1296,15 @@
       const compared = useMemo(() => compareWithDraft(kind, item, draft), [kind, item, draft]);
       const diffRows = compared && compared.usable ? compared.rows.filter(r => r.result === 'diff') : [];
       const diffSignature = diffRows.map(r => r.key).join(',');
-      // AI の値で直す項目（違う項目は最初はすべて選んでおく）
+      // AI の値で直す項目。人が1つずつ選ぶ（最初は何も選ばない）。違う項目でなくなったもの（直し終えたもの）は外す。
       const [fixKeys, setFixKeys] = useState([]);
-      useEffect(() => { setFixKeys(diffSignature ? diffSignature.split(',') : []); }, [diffSignature]);
+      useEffect(() => {
+        const keys = diffSignature ? diffSignature.split(',') : [];
+        setFixKeys(prev => prev.filter(k => keys.includes(k)));
+      }, [diffSignature]);
+      // AI が読んだ値が今の検証を通らないときは、AI の値には直させない（手で直す）。
+      const aiProblems = compared && compared.usable && draft.errors.length > 0 ? draft.errors : [];
+      const canApplyAi = diffRows.length > 0 && aiProblems.length === 0;
       const [busy, setBusy] = useState('');
       const [error, setError] = useState('');
       const [notice, setNotice] = useState('');
@@ -1312,7 +1318,7 @@
       }
 
       const verified = item.status === 'verified';
-      const chosen = diffRows.filter(r => fixKeys.includes(r.key));
+      const chosen = canApplyAi ? diffRows.filter(r => fixKeys.includes(r.key)) : [];
       const toggleFix = (key) => setFixKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
 
       const handleVerify = async () => {
@@ -1347,11 +1353,15 @@
         if (!confirm(`${meta.label}「${item.model}」の次の値を、AIが仕様書から読んだ値に直します。\n${list}\n\n社内のみんなの一覧が変わります。直した行は「仕様書と未照合」になります${verified ? '（いまの「照合済み」は外れます）' : ''}。直しますか？`)) return;
         // 直した値の出どころとして、AI が読んだ仕様書の URL を出典に足す（今の出典も残す。10件まで）。
         const sourceUrls = [...new Set([...(draft.sourceUrls || []), ...(item.sourceUrls || [])])].slice(0, 10);
+        // メモの先頭に、AI の値に直したこと（いつ・どのAI・どの仕様書・何を何に）を残す（今のメモは下に残す）。
+        const changes = chosen.map(r => `${r.label} ${formatSpecValue(r.registered, r.unit)}→${formatSpecValue(r.ai, r.unit)}`).join('、');
+        const record = `${new Date().toISOString().slice(0, 10)} AIの調査（${result.model}${draft.datasheetVersion ? `・仕様書: ${draft.datasheetVersion}` : ''}）の値に直した: ${changes}`;
+        const note = [record, item.note].filter(Boolean).join('\n').slice(0, 2000);
         setBusy('apply');
         setError('');
         setNotice('');
         try {
-          await onApplyAi(kind, item, next, sourceUrls);
+          await onApplyAi(kind, item, next, sourceUrls, note);
           setNotice(`${chosen.length}項目を直しました。仕様書と照らしてから「仕様書と照合済みにする」を押してください。`);
         } catch (e) {
           setError(`直せませんでした。${e && e.message ? e.message : e}`);
@@ -1372,8 +1382,8 @@
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={onClose} className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200">閉じる</button>
                 {onEditByHand && (
-                  <button type="button" onClick={() => onEditByHand(item)} disabled={!!busy || loading} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50" title="設計欄でこの型式を選び、値を手で直します">
-                    <i className="fa-solid fa-pen mr-1"></i>値を手で直す
+                  <button type="button" onClick={() => onEditByHand(item)} disabled={!!busy || loading} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50" title={kind === 'panel' ? '設計欄でこの型式を選び、値を手で直します（設計に使うパネルがこの型式に変わります）' : 'このPCS欄で値を手で直します'}>
+                    <i className="fa-solid fa-pen mr-1"></i>設計欄で値を直す
                   </button>
                 )}
               </div>
@@ -1419,7 +1429,7 @@
             </div>
 
             <p className="text-xs text-slate-600">
-              {'照合のしかた: メーカーの仕様書（データシート）を開き、下の値を1つずつ照らします。すべて合っていれば「仕様書と照合済みにする」を押します。合わない値は「値を手で直す」で直してください（AIで比べたときは、AIの値に直すこともできます）。'}
+              {`照合のしかた: メーカーの仕様書（データシート）を開き、下の値を1つずつ照らします。すべて合っていれば「仕様書と照合済みにする」を押します。合わない値は「設計欄で値を直す」で直します${kind === 'panel' ? '（設計に使うパネルがこの型式に変わります）' : ''}。AIで比べたときは、違う項目を選んでAIの値に直すこともできます。`}
             </p>
 
             <div className="rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs space-y-2">
@@ -1451,6 +1461,14 @@
                   {compared.diff === 0 && '一致していても、照合済みにする前に仕様書そのものを見て確かめてください。'}
                 </p>
               )}
+              {aiProblems.length > 0 && (
+                <div className="text-red-700">
+                  <p className="font-bold">AIが読んだ値に問題があるため、AIの値には直せません（直すときは手で）。</p>
+                  <ul className="list-disc pl-5">
+                    {aiProblems.map((message, i) => <li key={i}>{message}</li>)}
+                  </ul>
+                </div>
+              )}
               {draft && draft.datasheetVersion && <p className="text-slate-700">仕様書の版: {draft.datasheetVersion}</p>}
               {draft && draft.notes && <p className="text-slate-700 whitespace-pre-wrap">確かめること: {draft.notes}</p>}
               {result && result.sources.length > 0 && (
@@ -1472,35 +1490,47 @@
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-left text-sm">
+              {/* スマホ幅でも「結果」の欄まで横にずらさずに見えるよう、文字と余白を詰める */}
+              <table className="w-full text-left text-xs sm:text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500">
                   <tr>
-                    <th scope="col" className="px-3 py-2 font-bold">項目</th>
-                    <th scope="col" className="px-3 py-2 text-right font-bold">一覧の値</th>
-                    {showAi && <th scope="col" className="px-3 py-2 text-right font-bold">仕様書（AI）</th>}
-                    {showAi && <th scope="col" className="px-3 py-2 font-bold">結果</th>}
+                    <th scope="col" className="px-1.5 py-2 sm:px-3 font-bold">項目</th>
+                    <th scope="col" className="px-1.5 py-2 sm:px-3 text-right font-bold whitespace-nowrap">一覧<span className="hidden sm:inline">の値</span></th>
+                    {showAi && <th scope="col" className="px-1.5 py-2 sm:px-3 text-right font-bold whitespace-nowrap"><span className="hidden sm:inline">仕様書（</span>AI<span className="hidden sm:inline">）</span></th>}
+                    {showAi && <th scope="col" className="px-1.5 py-2 sm:px-3 font-bold">結果</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {(showAi ? compared.rows : SPEC_CHECK_FIELDS[kind].map(f => ({ ...f, registered: item[f.key] }))).map(row => (
+                  {(showAi ? compared.rows : SPEC_CHECK_FIELDS[kind].map(f => ({ ...f, registered: item[f.key] }))).map(row => {
+                    // 「Pmax（定格出力）」は括弧の前で折り返す（語の途中で切らない）
+                    const [main, sub] = row.label.split(/(?=（)/);
+                    return (
                     <tr key={row.key} className={row.result === 'diff' ? 'bg-red-50' : ''}>
-                      <td className="px-3 py-2 text-slate-700">{row.label}</td>
-                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap font-bold text-slate-800">{formatSpecValue(row.registered, row.unit)}</td>
-                      {showAi && <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${row.result === 'diff' ? 'font-bold text-red-700' : 'text-slate-600'}`}>{formatSpecValue(row.ai, row.unit)}</td>}
+                      <td className="px-1.5 py-2 sm:px-3 text-slate-700">
+                        <span className="flex flex-wrap">
+                          <span className="whitespace-nowrap">{main}</span>
+                          {sub && <span className="whitespace-nowrap text-slate-500">{sub}</span>}
+                        </span>
+                      </td>
+                      <td className="px-1.5 py-2 sm:px-3 text-right tabular-nums whitespace-nowrap font-bold text-slate-800">{formatSpecValue(row.registered, row.unit)}</td>
+                      {showAi && <td className={`px-1.5 py-2 sm:px-3 text-right tabular-nums whitespace-nowrap ${row.result === 'diff' ? 'font-bold text-red-700' : 'text-slate-600'}`}>{formatSpecValue(row.ai, row.unit)}</td>}
                       {showAi && (
-                        <td className="px-3 py-2 text-xs whitespace-nowrap">
-                          {row.result === 'match' && <span className="font-bold text-emerald-700"><i className="fa-solid fa-check mr-1"></i>一致</span>}
+                        <td className="px-1.5 py-2 sm:px-3 text-xs">
+                          {row.result === 'match' && <span className="whitespace-nowrap font-bold text-emerald-700"><i className="fa-solid fa-check mr-1"></i>一致</span>}
                           {row.result === 'missing' && <span className="text-slate-400">仕様書に無し</span>}
-                          {row.result === 'diff' && (
-                            <label className="inline-flex items-center gap-1.5 font-bold text-red-700">
+                          {row.result === 'diff' && (canApplyAi ? (
+                            <label className="inline-flex items-center gap-1.5 whitespace-nowrap font-bold text-red-700">
                               <input type="checkbox" checked={fixKeys.includes(row.key)} onChange={() => toggleFix(row.key)} className="h-4 w-4 rounded border-slate-300" aria-label={`${row.label} をAIの値に直す`} />
-                              違う（AIの値に直す）
+                              <span>違う<span className="sm:hidden">・直す</span><span className="hidden sm:inline">（AIの値に直す）</span></span>
                             </label>
-                          )}
+                          ) : (
+                            <span className="whitespace-nowrap font-bold text-red-700"><i className="fa-solid fa-xmark mr-1"></i>違う</span>
+                          ))}
                         </td>
                       )}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -2970,9 +3000,10 @@
         setCheckTarget(null);
       }, [loadPresets]);
       // AI が仕様書から読んだ値で直す（値が変わるので、サーバーが「仕様書と未照合」に戻す）。
-      const applyAiValues = useCallback(async (kind, item, values, sourceUrls) => {
+      // 値の出どころはサーバーが「利用者の入力」にする（人が選んで直したため）。AI の値で直したことはメモと出典に残す。
+      const applyAiValues = useCallback(async (kind, item, values, sourceUrls, note) => {
         try {
-          await apiRequest(`${SPEC_KIND[kind].api}/${encodeURIComponent(item.id)}`, { method: 'PUT', body: { ...values, sourceUrls, version: item.version } });
+          await apiRequest(`${SPEC_KIND[kind].api}/${encodeURIComponent(item.id)}`, { method: 'PUT', body: { ...values, sourceUrls, note, version: item.version } });
         } catch (e) {
           if (e && e.status === 409) await loadPresets();
           throw e;
