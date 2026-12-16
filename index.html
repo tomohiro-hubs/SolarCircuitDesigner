@@ -275,6 +275,27 @@
     // Logic: stringDesign.ts
     // ==========================================
 
+    // パネル仕様の安全チェック（直列数の計算より前に見る）。
+    // Voc の温度係数が未入力・0・正の値だと、低温時の開放電圧が過小になり、
+    // PCS の最大入力電圧を超える直列数を出してしまう（CS6W-565TB-AG の +0.25 で実際に起きた）。
+    function validatePanelSafety(panel) {
+      const errors = [];
+      if (!panel) return errors;
+      const num = (v) => (v === '' || v === null || v === undefined) ? NaN : Number(v);
+      const coeffVoc = num(panel.tempCoeffVoc);
+      if (!Number.isFinite(coeffVoc) || coeffVoc >= 0) {
+        errors.push(`エラー: パネルのVoc温度係数が「${panel.tempCoeffVoc === '' || panel.tempCoeffVoc == null ? '未入力' : panel.tempCoeffVoc}」です。負の値（例: -0.25 %/℃）を仕様書で確認して入力してください。直列数の計算を止めています。`);
+      }
+      const voc = num(panel.voc), vmp = num(panel.vmp), isc = num(panel.isc), imp = num(panel.imp);
+      if (Number.isFinite(voc) && Number.isFinite(vmp) && voc > 0 && vmp >= voc) {
+        errors.push(`エラー: パネルのVmp(${vmp}V)がVoc(${voc}V)以上です。仕様書の値を確認してください。直列数の計算を止めています。`);
+      }
+      if (Number.isFinite(isc) && Number.isFinite(imp) && isc > 0 && imp >= isc) {
+        errors.push(`エラー: パネルのImp(${imp}A)がIsc(${isc}A)以上です。仕様書の値を確認してください。直列数の計算を止めています。`);
+      }
+      return errors;
+    }
+
     function calculateVocCold(panel, minTemp) {
       const tempCoeffVocFraction = panel.tempCoeffVoc / 100;
       const deltaT = minTemp - 25;
@@ -409,8 +430,14 @@
         globalWarnings.push(range.error);
       }
 
+      // パネル仕様が安全に計算できない値なら、直列数を出さない（手動指定の直列数も使わない）。
+      const panelSafetyErrors = validatePanelSafety(_panel);
+      globalWarnings.push(...panelSafetyErrors);
+
       let seriesCount = 0;
-      if (condition.manualSeriesCount && condition.manualSeriesCount > 0) {
+      if (panelSafetyErrors.length > 0) {
+        seriesCount = 0;
+      } else if (condition.manualSeriesCount && condition.manualSeriesCount > 0) {
         const manualN = condition.manualSeriesCount;
         seriesCount = manualN;
         if (manualN < range.min || manualN > range.max) {
@@ -857,7 +884,14 @@
             unit="枚" 
             bgClass="bg-yellow-50 border-yellow-200 focus:ring-yellow-100"
           />
-          <InputField label="温度係数 (Voc)" value={panel.tempCoeffVoc} onChange={(v) => onChange('tempCoeffVoc', v)} unit="%/℃" disabled={!isEditable} />
+          <InputField
+            label="温度係数 (Voc)"
+            value={panel.tempCoeffVoc}
+            onChange={(v) => onChange('tempCoeffVoc', v)}
+            unit="%/℃"
+            disabled={!isEditable}
+            error={(panel.tempCoeffVoc === '' || panel.tempCoeffVoc == null || !(Number(panel.tempCoeffVoc) < 0)) ? '負の値で入力してください（仕様書で確認）' : undefined}
+          />
           <InputField label="温度係数 (Isc)" value={panel.tempCoeffIsc} onChange={(v) => onChange('tempCoeffIsc', v)} unit="%/℃" disabled={!isEditable} />
           <InputField label="温度係数 (Pmax)" value={panel.tempCoeffPmax} onChange={(v) => onChange('tempCoeffPmax', v)} unit="%/℃" disabled={!isEditable} />
           
@@ -2020,6 +2054,11 @@
           alert('保存するにはメーカーと型式を入力してください');
           return;
         }
+        const safetyErrors = validatePanelSafety(panel);
+        if (safetyErrors.length > 0) {
+          alert(`保存できません。\n${safetyErrors.join('\n')}`);
+          return;
+        }
         const newPreset = {
           manufacturer: panel.manufacturer,
           model: panel.model,
@@ -2283,6 +2322,7 @@
             panelSrc.forEach((item) => {
               if (!item || !item.model || !item.manufacturer) { warnings.push('必須項目が不足したパネルをスキップしました'); return; }
               if (defaultPanelModels.has(item.model)) { warnings.push(`パネル「${item.model}」は既定項目と重複のためスキップ`); return; }
+              if (validatePanelSafety(item).length > 0) { warnings.push(`パネル「${item.model}」はVoc温度係数などの値が不正なためスキップ（仕様書で確認してください）`); return; }
               panelCustoms = panelCustoms.filter(p => p.model !== item.model);
               panelCustoms.push(item);
               addedPanel += 1;
@@ -2550,6 +2590,12 @@
       const handleAiDesign = useCallback(async (voltagePreference = 'normal', autoApply = false) => {
         // ボタンのonClickはイベントを渡すため、正規化する
         const pref = (voltagePreference === 'high' || voltagePreference === 'low') ? voltagePreference : 'normal';
+        const panelErrors = validatePanelSafety(panel);
+        if (panelErrors.length > 0) {
+          setAiStatus('error');
+          setAiErrorMessage(panelErrors.join(' / '));
+          return;
+        }
         setAiStatus('loading');
         setAiErrorMessage('');
         setAiVoltagePref(pref);

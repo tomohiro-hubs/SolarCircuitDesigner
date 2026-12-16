@@ -102,6 +102,10 @@ function validateAndNormalize(body: any): string | null {
     if (!Number.isFinite(n)) return `${PANEL_LABELS[key]} の値を入力してください。`;
     panel[key] = n;
   }
+  // Voc の温度係数が 0 以上だと低温時の開放電圧が過小になり、最大入力電圧を超える直列数を出してしまう。
+  if (panel.tempCoeffVoc >= 0) return 'パネル 温度係数(Voc) は負の値で入力してください（仕様書で確認）。';
+  if (panel.vmp >= panel.voc) return 'パネル Vmp(動作電圧) が Voc(開放電圧) 以上です。仕様書の値を確認してください。';
+  if (panel.imp >= panel.isc) return 'パネル Imp(動作電流) が Isc(短絡電流) 以上です。仕様書の値を確認してください。';
   // tempCoeffIsc はサーバーの割付計算では未使用。未入力なら 0 とみなす。
   panel.tempCoeffIsc = Number.isFinite(coerceNum(panel.tempCoeffIsc)) ? coerceNum(panel.tempCoeffIsc) : 0;
 
