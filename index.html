@@ -814,14 +814,20 @@
     // Esc と閉じるボタンで閉じる。入力のあるモーダルなので、背景のクリックでは閉じない（入力を失わないため）。
     // 開いている間は後ろの画面をスクロールさせず、閉じたら開く前の場所へフォーカスを戻す。
     // 一覧の上に登録を重ねて開くので、Esc はいちばん上のモーダルだけを閉じる。
+    // 2枚が同時に閉じることもあるので、スクロールの止め・戻しは開いている枚数で決める（最後の1枚が閉じたら戻す）。
+    let openModalCount = 0;
+    let bodyOverflowBeforeModal = '';
     const Modal = ({ title, titleId, onClose, children, footer, wide }) => {
       const dialogRef = useRef(null);
       const onCloseRef = useRef(onClose);
       onCloseRef.current = onClose;
       useEffect(() => {
         const previous = document.activeElement;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
+        if (openModalCount === 0) {
+          bodyOverflowBeforeModal = document.body.style.overflow;
+          document.body.style.overflow = 'hidden';
+        }
+        openModalCount += 1;
         const onKey = (e) => {
           if (e.key !== 'Escape') return;
           const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
@@ -834,8 +840,10 @@
         (first || dialogRef.current) && (first || dialogRef.current).focus();
         return () => {
           window.removeEventListener('keydown', onKey);
-          document.body.style.overflow = previousOverflow;
-          if (previous && previous.focus) previous.focus();
+          openModalCount = Math.max(0, openModalCount - 1);
+          if (openModalCount === 0) document.body.style.overflow = bodyOverflowBeforeModal;
+          // 戻す先が一緒に消えた（下のモーダルの中のボタンなど）ときは戻さない。
+          if (previous && previous.isConnected && previous.focus) previous.focus();
         };
       }, []);
       // 左の列（スクロールする枠）の中に置くと、右の列より下に描かれてしまうので、body の直下に出す。
@@ -1282,7 +1290,8 @@
           <InputField label="メーカー" value={panel.manufacturer} onChange={(v) => onChange('manufacturer', v)} type="text" disabled={!isEditable} />
           <InputField label="型式" value={panel.model} onChange={(v) => onChange('model', v)} type="text" disabled={!isEditable} />
         </div>
-        {!selected && onLookup && <AiLookupBox lookup={lookup} onLookup={onLookup} onRegister={onRegisterFromLookup} />}
+        {/* 一覧にもうある型式（登録したばかりも含む）には「登録しますか？」を出さない */}
+        {!selected && onLookup && <AiLookupBox lookup={lookup} onLookup={onLookup} onRegister={findSameModel(presets, panel.model) ? undefined : onRegisterFromLookup} />}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <InputField label="Pmax (定格出力)" value={panel.pmax} onChange={(v) => onChange('pmax', v)} unit="W" disabled={!isEditable} />
           <InputField label="Voc (開放電圧)" value={panel.voc} onChange={(v) => onChange('voc', v)} unit="V" disabled={!isEditable} />
@@ -2522,6 +2531,8 @@
       const lookupExtras = (lookup, spec, keys) => {
         const draft = lookup && lookup.status === 'done' && lookup.result ? lookup.result.draft : null;
         if (!draft || !draft.exactModelFound) return {};
+        // 調べたあとに型式を書き換えたなら、別の型式の出典を付けない（人の入力として登録する）。
+        if (normalizeKey(spec.model) !== normalizeKey(draft.values.model)) return {};
         // メーカー名は比べない（人が入れたメーカー名を残すので、AI の社名と違っても値の出どころは AI のまま）。
         const same = keys.every(k => k === 'manufacturer' || String(spec[k] ?? '') === String(draft.values[k] ?? ''));
         const note = [
