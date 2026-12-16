@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { AI_MODELS } from "../worker/ai";
 import worker, { type Env } from "../worker/index";
 
 const TOKEN = "test-gateway-token";
@@ -51,7 +52,7 @@ function fakeAnthropic(replies: Reply[]) {
 }
 
 const message = (content: unknown[], stop = "end_turn", usage: Record<string, unknown> = {}) => ({
-  id: "msg_test", type: "message", role: "assistant", model: "claude-opus-5-5", content, stop_reason: stop, stop_sequence: null,
+  id: "msg_test", type: "message", role: "assistant", model: AI_MODELS.specLookup, content, stop_reason: stop, stop_sequence: null,
   usage: { input_tokens: 100, output_tokens: 50, ...usage },
 });
 
@@ -111,7 +112,7 @@ describe("型式から仕様を調べる", () => {
     expect(data.draft.sourceUrls).toEqual(["https://www.csisolar.com/ds.pdf"]);
 
     // 1回目: Web 検索（web_search_20260318・直接呼び出し）、構造化出力なし。2回目: 構造化出力、ツールなし。
-    expect(requests[0].model).toBe("claude-opus-5-5");
+    expect(requests[0].model).toBe("claude-sonnet-5-5");
     expect(requests[0].tools[0]).toMatchObject({ type: "web_search_20260318", allowed_callers: ["direct"] });
     expect(requests[0].output_config.format).toBeUndefined();
     expect(requests[0].fallbacks).toBe("default");
@@ -192,7 +193,7 @@ describe("AI自動設計の考察文", () => {
     expect(status).toBe(200);
     expect(data.suggestion.summary).toBe("AIの結論");
     expect(data.suggestion.assignments.length).toBeGreaterThan(0);
-    expect(data.model).toBe("claude-opus-5-5");
+    expect(data.model).toBe(AI_MODELS.designCommentary);
     expect(requests[0].output_config.effort).toBe("low");
   });
 
@@ -213,7 +214,7 @@ describe("GET /api/ai/config", () => {
   it("ポータルのサーバーからの呼び出しだけに答え、キーは下3桁だけ", async () => {
     const ok = await call("/api/ai/config", undefined, env(), { "X-Portal-Server-Call": "schedule" });
     expect(ok.status).toBe(200);
-    expect(ok.data.uses[0]).toMatchObject({ provider: "anthropic", model: "claude-opus-5-5", last3: "xyz", configured: true, secretName: null });
+    expect(ok.data.uses[0]).toMatchObject({ provider: "anthropic", model: "claude-sonnet-5-5", last3: "xyz", configured: true, secretName: null });
     expect(JSON.stringify(ok.data)).not.toContain(FAKE_KEY);
     expect((await call("/api/ai/config", undefined, env())).status).toBe(401);
   });

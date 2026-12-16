@@ -1,18 +1,20 @@
 // Claude（Anthropic）の呼び出しはこのファイルだけに書く。モデル ID もここだけ。
 // 公式の手引き（claude-api の skill）と EESchedule の anthropic-provider.ts に合わせる:
 // - 呼び先は beta の Messages（client.beta.messages.create）。拒否されたときの再試行は server-side-fallback（fallbacks: "default"）。
-// - Claude Opus 5.5 は thinking を送らない（常に適応）。effort は既定が medium なので、用途ごとに必ず指定する。
+// - Claude Sonnet 5.5 は thinking を送らない（適応のまま。disabled は 400）。effort は用途ごとに必ず指定する（既定 high、段階は Sonnet 5 から変わった）。
+// - forced の tool_choice（any・tool）は 400 になるので使わない。
 // - 構造化出力は output_config.format（json_schema）。最小・最大などの制約は送らず、受け取ったあとにサーバーで検証する。
 // - Web 検索（サーバー側のツール）の答えには引用が付くが、引用は構造化出力と一緒に使えない。検索と取り出しは2回に分ける。
 // - stop_reason は必ず確かめる（refusal・max_tokens は使えない応答）。pause_turn は応答をそのまま送り返して続ける（回数に上限）。
 // キーの値・入力した型式・AI の答えの文は、ログにも記録にも出さない。
 import Anthropic from "@anthropic-ai/sdk";
 
+// 既定は Claude Sonnet 5.5（2026-12-16 ユーザー指示。ポータルと配下のアプリにそろえる）。
 export const AI_MODELS = {
-  /** 型式から仕様を調べる（Web 検索＋取り出し）。値が安全計算に直結するので、いちばん確かなモデル。 */
-  specLookup: "claude-opus-5-5",
+  /** 型式から仕様を調べる（Web 検索＋取り出し）。値は人が仕様書と照らすまで「未照合」のまま。 */
+  specLookup: "claude-sonnet-5-5",
   /** 確定した割付の考察文。 */
-  designCommentary: "claude-opus-5-5",
+  designCommentary: "claude-sonnet-5-5",
 } as const;
 
 export const AI_EFFORT = {
