@@ -5,12 +5,15 @@
 // 画面のファイル（Workers Assets。`run_worker_first = true`）も必ずここを通し、合言葉を確かめてから返す。
 import { json, type RequestContext } from "./http";
 import { authenticate, authErrorResponse, type PortalEnv } from "./portal";
+import { aiConfig } from "./ai-config";
+import { aiDesign, type AiDesignEnv } from "./ai-design";
+import { specLookup, type SpecLookupEnv } from "./spec-lookup";
 import { createSpec, deleteSpec, importSpecs, listPresets, updateSpec, verifySpec, type SpecEnv } from "./specs";
 
 export { json } from "./http";
 export type { RequestContext } from "./http";
 
-export interface Env extends PortalEnv, SpecEnv {
+export interface Env extends PortalEnv, SpecEnv, SpecLookupEnv, AiDesignEnv {
   ASSETS: Fetcher;
   /** 削除などの管理操作をしてよい社員ID（カンマ区切り）。vars に書く。 */
   ADMIN_USER_IDS?: string;
@@ -52,6 +55,8 @@ const ROUTES: Route[] = [
   route("/api/pcs", { POST: createSpec("pcs") }),
   route("/api/pcs/:id", { PUT: updateSpec("pcs"), DELETE: deleteSpec("pcs") }),
   route("/api/pcs/:id/verify", { POST: verifySpec("pcs") }),
+  route("/api/spec-lookup", { POST: specLookup }),
+  route("/api/ai-design", { POST: aiDesign }),
 ];
 
 async function handleApi(request: Request, env: Env, pathname: string, userId: string): Promise<Response> {
@@ -71,6 +76,10 @@ async function handleApi(request: Request, env: Env, pathname: string, userId: s
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    // ポータルの管理画面が「今の AI の使い方」を読む入口。合言葉だけで答える（社員IDは問わない）ので、
+    // 社員IDを見る確認より先に扱う。合言葉が正しくなければ中で 401。
+    if (new URL(request.url).pathname.replace(/\/+$/, "") === "/api/ai/config") return aiConfig(request, env);
+
     // 合言葉の確認は、画面のファイルも API も、いちばん先に行う。
     const auth = await authenticate(request, env);
     if (!auth.ok) return authErrorResponse(auth);

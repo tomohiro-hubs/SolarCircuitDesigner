@@ -29,8 +29,22 @@
     // X-Portal-Employee-Id だけで本人を決める。本番では外さない。
     "PORTAL_AUTH": "true",
     // 削除などの管理操作をしてよい社員ID（カンマ区切り）。
-    "ADMIN_USER_IDS": "yamazaki"
+    "ADMIN_USER_IDS": "yamazaki",
+    // AI（Claude）を1人あたり直近24時間に使える回数。型式から仕様を調べる・AI自動設計の考察文。
+    "AI_SPEC_LOOKUP_DAILY_LIMIT": "20",
+    "AI_DESIGN_DAILY_LIMIT": "50"
   },
+
+  // Anthropic の API キー。Cloudflare の Secrets Store（ポータルの管理画面「API キー」で入れる）から先に読み、
+  // 読めない・空のときは Worker の secret ANTHROPIC_API_KEY を使う。
+  // デプロイの前に、この名前の secret を Secrets Store に作っておく（無いとデプロイが失敗する）。
+  "secrets_store_secrets": [
+    {
+      "binding": "ANTHROPIC_KEY_STORE",
+      "store_id": "cc1a09b3d0e14240a0c84098071cfb64",
+      "secret_name": "SOLARCIRCUIT_ANTHROPIC_API_KEY"
+    }
+  ],
 
   // パネル・PCS の仕様（社内で共有）。表は migrations/。初期データは scripts/make-seed.mjs が作る 0002。
   //   npx wrangler d1 migrations apply solar-circuit-designer --remote
@@ -46,6 +60,7 @@
 
   // secret (値はこのファイルへ書かない。ユーザーが自分で入れる):
   //   npx wrangler secret put PORTAL_GATEWAY_TOKEN   # 中継と共有する合言葉（EESchedule 側と同じ値）
+  //   npx wrangler secret put ANTHROPIC_API_KEY      # Secrets Store が使えないときだけ（使えるなら不要）
 
   // Workers Logs（動作の記録を Cloudflare に残す）
   "observability": { "enabled": true }

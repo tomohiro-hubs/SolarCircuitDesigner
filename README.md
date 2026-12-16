@@ -60,39 +60,24 @@ React + Tailwind CSS で構築されており、サーバサイド処理を必�
 *   **UX向上**: 右クリックでのブラシ解除機能、Shift+Clickでのクリア機能の実装。
 *   **不具合修正**: 画面が白くなる問題(Ref参照エラー)の修正、テーブル列順序の固定化。
 
-## 開発者向け情報
-本ツールは `Babel Standalone` を使用してブラウザ内でJSXをトランスパイルしています。
-本番環境で高速化・軽量化が必要な場合は、Create React App や Vite 等を使用したビルド環境への移行を推奨します。
+## 開発者向け情報（Cloudflare Worker 版）
+画面（ルートの単一ファイル `index.html`）と API を、1つの Cloudflare Worker（`solar-circuit-designer-app`）が返します。
+EESchedule のポータル（https://energio-hub.work/solar-circuit/ ）が中継し、ログインと社員IDはポータルが受け持ちます。
+本番に載せる手順は [docs/deploy.md](docs/deploy.md) を見てください。
 
-## AI自動設計のセットアップ
-AI自動設計はフロントから直接 API キーを扱わず、サーバーレス関数経由で OpenAI API を呼び出します。
+### 作り
+*   `index.html`: 画面の正。`scripts/build-app.mjs` が JSX を前もって変換し、CDN の読み込みを `dist/assets/` に置き換えて `dist/` に出す。
+*   `worker/`: API。パネル・PCS の一覧（D1）、仕様書との照合、AI（Claude）で型式から仕様を調べる、AI自動設計の考察文。
+*   `migrations/`: D1 の表と初期データ。初期データ（0002）は `data/builtin-presets.json` から `npm run seed:build` で作る。
+*   `src/logic/`: 割付の計算（API が使う）。`src/` のほかの React 版はデプロイしていない。
 
-### 必要な環境変数
-*   `OPENAI_API_KEY`: サーバーレス環境に設定する OpenAI API キー
-*   `OPENAI_MODEL`: 任意。未指定時は `gpt-5.6-luna`
-*   `VITE_AI_DESIGN_ENDPOINT`: 任意。フロントから呼び出す AI API の URL。未指定時は `/api/ai-design`
+### 安全上の決まり
+*   パネルの Voc 温度係数は必ず負。画面（`validatePanelSafety`）・API・D1 の CHECK の3か所で止める。
+*   AI が調べた値は「下書き」。人が仕様書と照らしてから登録し、「仕様書と照合済みにする」も人が押す。
+*   API キーはフロントに渡さない。Cloudflare の Secrets Store（`SOLARCIRCUIT_ANTHROPIC_API_KEY`）か Worker の secret に置く。
 
-### 前提
-*   `OPENAI_API_KEY` は `VITE_` プレフィックス付きでフロントに渡さないでください。
-*   GitHub Pages のような静的配信だけでは `api/ai-design.ts` は動きません。
-*   Vercel / Netlify / Cloudflare Workers など、サーバーレス関数を持てる環境での公開を前提にしてください。
-
-## Cloudflare での API キー保管
-Cloudflare に載せる場合は、`OPENAI_API_KEY` をコードや `wrangler.jsonc` に書かず、Cloudflare Secret として登録してください。Secret は Cloudflare 側で暗号化保管され、`functions/api/ai-design.ts` からだけ参照されます。
-
-### 追加したファイル
-*   `wrangler.jsonc`: Cloudflare Pages 用の設定
-*   `functions/api/ai-design.ts`: Cloudflare Pages Functions 版の AI API
-*   `.dev.vars.example`: ローカル開発用の秘密情報サンプル
-
-### 手動で API キーを入れる方法
-1. `npm run build`
-2. `npx wrangler login`
-3. `echo "あなたのAPIキー" | npx wrangler pages secret put OPENAI_API_KEY --project-name solar-circuit-designer`
-
-### 任意のモデル指定
-`wrangler.jsonc` の `OPENAI_MODEL` を変更するか、Cloudflare 側の環境変数で上書きしてください。
-
-### ローカル確認
-*   `.dev.vars` を作成して `OPENAI_API_KEY=...` を入れる
-*   `npx wrangler pages dev dist`
+### よく使うコマンド
+*   `npm run build`: 型チェックと `dist/` の作成
+*   `npm test`: 試験（計算の回帰・API・AI の呼び方。AI は実際には呼ばない）
+*   `npm run dev:worker`: 手元で Worker を動かす（http://localhost:8787 。ポータルの確認は外し、社員IDは `local-dev`。手元の D1 に表を作ってから起動する）
+*   AI を手元で試すときは `.dev.vars.example` を `.dev.vars` に写して `ANTHROPIC_API_KEY` を入れる（実際に料金がかかる）。
