@@ -44,13 +44,10 @@
 
     // ==========================================
     // AI自動設計 API エンドポイント
-    // GitHub Pages は静的配信のため /api/ai-design を実行できない。
-    // Cloudflare Pages / Vercel などにデプロイした API の絶対URLをここに設定する。
-    // （同一オリジンで動かす場合のみ空文字にして相対パス '/api/ai-design' を使う）
-    // 例: 'https://solar-circuit-designer.pages.dev'
+    // 画面と同じ Worker が受ける（ポータル配下では /solar-circuit/api/ai-design になる）。
+    // 先頭に / を付けない相対パスにする。/api/... はポータル本体の API に届いてしまう。
     // ==========================================
-    const AI_API_BASE = 'https://solar-circuit-designer.pages.dev';
-    const AI_DESIGN_ENDPOINT = (AI_API_BASE ? AI_API_BASE.replace(/\/$/, '') : '') + '/api/ai-design';
+    const AI_DESIGN_ENDPOINT = 'api/ai-design';
 
     // ==========================================
     // Data Source: Panel Presets

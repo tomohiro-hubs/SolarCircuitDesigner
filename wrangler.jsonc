@@ -1,9 +1,40 @@
+// Worker `solar-circuit-designer-app`。https://energio-hub.work/solar-circuit/ は EESchedule のポータルが
+// Service Binding でこの Worker へ中継する。仕様: EESchedule の docs/portal-apps-migration-plan.md §11。
+// 手順は docs/deploy.md。
+//
+// 旧構成（GitHub Pages の画面 + Pages `solar-circuit-designer` の API）は、ブランチ
+// feature/ai-auto-design-gemini に残っている。切り替えが済むまで、そちらが本番。
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "solar-circuit-designer",
-  "pages_build_output_dir": "./dist",
-  "compatibility_date": "2026-07-06",
+  "name": "solar-circuit-designer-app",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  // インターネットから閉じる。入口は中継 (Service Binding) だけで、ルートも付けない。
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // 画面（scripts/build-app.mjs が index.html から作る dist/）を Worker が返す。
+  //   run_worker_first   画面のファイルも worker/index.ts を通し、合言葉を確かめる。
+  //   not_found_handling 存在しないパスは index.html。
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application"
+  },
+
   "vars": {
-    "OPENAI_MODEL": "gpt-5.6-luna"
-  }
+    // ポータルモード。"true" のとき、中継の合言葉 (secret PORTAL_GATEWAY_TOKEN) と
+    // X-Portal-Employee-Id だけで本人を決める。本番では外さない。
+    "PORTAL_AUTH": "true",
+    // 削除などの管理操作をしてよい社員ID（カンマ区切り）。
+    "ADMIN_USER_IDS": "yamazaki"
+  },
+
+  // secret (値はこのファイルへ書かない。ユーザーが自分で入れる):
+  //   npx wrangler secret put PORTAL_GATEWAY_TOKEN   # 中継と共有する合言葉（EESchedule 側と同じ値）
+
+  // Workers Logs（動作の記録を Cloudflare に残す）
+  "observability": { "enabled": true }
 }
