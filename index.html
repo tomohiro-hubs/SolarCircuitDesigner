@@ -430,7 +430,7 @@
         globalWarnings.push(range.error);
       }
 
-      // パネル仕様が安全に計算できない値なら、直列数を出さない（手動指定の直列数も使わない）。
+      // パネル仕様が安全に計算できない値なら、直列数を出さない（全体の手動直列数・PCSごとの手動指定も使わない）。
       const panelSafetyErrors = validatePanelSafety(_panel);
       globalWarnings.push(...panelSafetyErrors);
 
@@ -460,7 +460,7 @@
       let totalManualModules = 0;
 
       for (const pcs of pcsList) {
-        if (pcs.manualCircuitEnabled && pcs.manualSeriesModules > 0) {
+        if (panelSafetyErrors.length === 0 && pcs.manualCircuitEnabled && pcs.manualSeriesModules > 0) {
           const mSeries = pcs.manualSeriesModules;
           const usedCircuits = Math.max(0, Math.min(Math.floor(pcs.manualParallelCount) || 0, pcs.totalCircuits));
           const manualStringDesign = {
@@ -1150,6 +1150,19 @@
       // 必須項目のチェック (数値変換後にチェック)
       const vocVal = safeNum(panel.voc);
       if (!pcs || vocVal === 0) return null;
+
+      // パネル仕様が安全に計算できない値なら、誤った直列数の目安を出さない。
+      if (validatePanelSafety(panel).length > 0) {
+        return (
+          <section className="bg-slate-100 rounded-xl p-6 border border-slate-300 space-y-2 mt-8">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+              <i className="fa-solid fa-book-open text-slate-500"></i>
+              <h3 className="text-lg font-bold text-slate-700">適正設計ガイド (Design Guide)</h3>
+            </div>
+            <p className="text-sm text-red-600">パネル仕様の値にエラーがあるため、直列数の目安を表示していません。上の注意を確認してください。</p>
+          </section>
+        );
+      }
 
       // Constants & Assumptions
       const T_cold = safeNum(condition.minTemperature);
@@ -2387,6 +2400,12 @@
 
       const handleAssignmentChange = useCallback((pcsId, circuitIndex, change) => {
         if (!result) return;
+        // パネル仕様が安全に計算できない値のときは、割付表の手動調整もさせない。
+        const panelErrors = validatePanelSafety(panel);
+        if (panelErrors.length > 0 && change > 0) {
+          alert(panelErrors.join('\n'));
+          return;
+        }
         const currentAssignments = manualAssignments || result.assignments;
         
         const newAssignments = currentAssignments.map(a => {
@@ -2472,7 +2491,8 @@
           let totalPvCapacityW = 0;
           let totalPcsCapacityW = 0;
           const newSummaries = [];
-          const globalWarnings = [];
+          // 手動調整のあとも、パネル仕様のエラーは出し続ける。
+          const globalWarnings = [...validatePanelSafety(panel)];
 
           // Spot Calculation logic for manual adjustments
           // Coefficients
@@ -2681,8 +2701,8 @@
                   )}
                 </button>
                 <div className="hidden md:block text-xs text-slate-400 text-right">
-                  <p>Last Updated: 2026.07.27</p>
-                  <p>Version 1.5.0</p>
+                  <p>Last Updated: 2026.12.16</p>
+                  <p>Version 1.5.1</p>
                 </div>
               </div>
             </div>
