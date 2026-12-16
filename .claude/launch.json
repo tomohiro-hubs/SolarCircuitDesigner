@@ -32,6 +32,23 @@
         "dev:worker"
       ],
       "port": 8787
+    },
+    {
+      "name": "worker-admin",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "dev",
+        "--port",
+        "8788",
+        "--var",
+        "PORTAL_AUTH:false",
+        "--var",
+        "DEV_USER_ID:local-admin",
+        "--var",
+        "ADMIN_USER_IDS:local-admin"
+      ],
+      "port": 8788
     }
   ]
 }

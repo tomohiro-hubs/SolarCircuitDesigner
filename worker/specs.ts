@@ -198,7 +198,8 @@ export function updateSpec(kind: SpecKind) {
     const assignments = [
       ...fields.map((field) => `${field.column} = ?`),
       "model_key = ?", "source_urls = ?", "note = ?", "version = version + 1", "updated_by = ?", "updated_at = ?",
-      ...(changed ? ["status = 'unverified'", "verified_by = NULL", "verified_at = NULL"] : []),
+      // 仕様値が変わったら、仕様書と未照合に戻し、値の出どころを「利用者の入力」にする。
+      ...(changed ? ["status = 'unverified'", "verified_by = NULL", "verified_at = NULL", "source = 'user'"] : []),
     ];
     const params = [
       ...fields.map((field) => result.values[field.key]),

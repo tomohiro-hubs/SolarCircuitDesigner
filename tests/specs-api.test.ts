@@ -153,6 +153,16 @@ describe("登録・変更・照合・削除", () => {
   });
 });
 
+describe("初期データの変更", () => {
+  it("内蔵データの仕様値を直すと、出どころが「利用者の入力」になる", async () => {
+    const { data } = await call("GET", "/api/presets");
+    const row = data.panels.find((p: any) => p.model === "CS6W-570TB-AG");
+    const spec = Object.fromEntries(["manufacturer", "model", "pmax", "voc", "vmp", "isc", "imp", "tempCoeffVoc", "tempCoeffIsc", "tempCoeffPmax"].map((k) => [k, row[k]]));
+    const updated = await call("PUT", `/api/panels/${row.id}`, { ...spec, isc: 13.85, version: row.version });
+    expect(updated.data.item).toMatchObject({ source: "user", status: "unverified", isc: 13.85 });
+  });
+});
+
 describe("旧版の書き出し JSON の取り込み", () => {
   it("新しい型式だけ入れ、既にある型式と危ない値は理由をつけて飛ばす", async () => {
     const legacy = {
