@@ -70,6 +70,9 @@ npm run deploy
 2026-12-16 の初回：人が `migrations apply` を流したあと、書き出し（表5つ・約48KB）でフックを通し、仮の値の secret を作ってから出した（版 ID `27a96d90-…`）。
 合言葉はその後に両方へ入れ、ポータル 1.69.0 を同じ日に出した。
 
+2026-12-16 の2回目（画面だけ。API と D1 は変えていない）：パネルの「一覧から探す」と「新規登録」のモーダル、AI で調べたあとの「登録しますか？」を出した（コミット `91e9916`、版 ID `f74b326b-…`）。
+ポータル経由で、一覧の検索（「jkm」で 62件中 16件）、登録モーダルの重なりと Esc、「使う」で型式が選ばれることを確かめた。本番の一覧には何も書き込んでいない。
+
 ## 4. ポータル側（EESchedule のリポジトリ。1.69.0 で入れた。手順は EESchedule の `docs/runbooks/solarcircuit-portal.md`）
 
 EESchedule の `docs/portal-apps-migration-plan.md` §11 のとおり、次を足した（pcs-pr-diagnosis と同じ形）。
