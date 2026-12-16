@@ -40,7 +40,8 @@ npx wrangler d1 migrations apply solar-circuit-designer --remote
 ## 2. 秘密の値
 
 1. **Anthropic の API キー**（Secrets Store の `SOLARCIRCUIT_ANTHROPIC_API_KEY`）
-   - **デプロイより前に作る。** binding の先の secret が無いときにデプロイが失敗するかは、公式の文書に書かれていない（未確認）。
+   - **デプロイより前に作る。** 無いまま `npm run deploy` すると、Cloudflare の API が「Secrets Store binding … which were not found」（code 10182）で断り、Worker は出ない（2026-12-16 に確かめた）。
+     作った直後の一覧で状態が `pending` でも、そのままデプロイは通った。
    - ポータルの管理画面「API キー」は、一覧（EESchedule の `app/shared/ai-keys.ts` の `KEY_SLOTS`）に載ったアプリの secret しか作れない（EESchedule 1.69.0 で載せた）。
      ポータルより先に Worker を出すときは、次のコマンドで先に作る。値は本物のキーでも仮の値（`sk-ant-` で始まらない文字）でもよい。
      仮の値なら、アプリは「キーが設定されていない」として扱う（`worker/ai.ts` の `isAnthropicKeyShape`）。
@@ -64,7 +65,10 @@ npm run deploy
 ```
 
 `npm run build`（型チェックと `dist/` の作成）のあとで `wrangler deploy` が走る。`workers_dev` と `preview_urls` は切ってあるので、
-ポータルを通さずに外から開く URL はできない。
+ポータルを通さずに外から開く URL はできない（出力の「No targets deployed」はそのため。失敗ではない）。
+
+2026-12-16 の初回：人が `migrations apply` を流したあと、書き出し（表5つ・約48KB）でフックを通し、仮の値の secret を作ってから出した（版 ID `27a96d90-…`）。
+合言葉はその後に両方へ入れ、ポータル 1.69.0 を同じ日に出した。
 
 ## 4. ポータル側（EESchedule のリポジトリ。1.69.0 で入れた。手順は EESchedule の `docs/runbooks/solarcircuit-portal.md`）
 
