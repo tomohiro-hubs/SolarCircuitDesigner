@@ -44,19 +44,26 @@ export interface ResolvedKey {
   secretName: string | null;
 }
 
+/**
+ * Anthropic のキーの形か（sk-ant- で始まり、20文字以上）。形の違う値（Worker を先に出すために Secrets Store に置いた仮の値など）は
+ * 「キーが無い」として扱い、Anthropic へ送らない。
+ */
+export const isAnthropicKeyShape = (value: string): boolean => value.startsWith("sk-ant-") && value.length >= 20;
+
 /** 使えるキーを返す。無ければ null。Secrets Store の get() は secret が無いと例外を投げるので握って次へ進む。 */
 export async function resolveAnthropicKey(env: AiEnv): Promise<ResolvedKey | null> {
   const binding = env.ANTHROPIC_KEY_STORE;
   if (binding && typeof binding.get === "function") {
     try {
       const value = (await binding.get())?.trim() ?? "";
-      if (value) return { key: value, secretName: KEY_STORE_SECRET_NAME };
+      if (isAnthropicKeyShape(value)) return { key: value, secretName: KEY_STORE_SECRET_NAME };
+      if (value) console.warn(`[ai-key:not-key-shape] secret=${KEY_STORE_SECRET_NAME}`);
     } catch {
       console.error(`[ai-key:store-read-failed] secret=${KEY_STORE_SECRET_NAME}`);
     }
   }
   const legacy = env.ANTHROPIC_API_KEY?.trim() ?? "";
-  return legacy ? { key: legacy, secretName: null } : null;
+  return isAnthropicKeyShape(legacy) ? { key: legacy, secretName: null } : null;
 }
 
 export type AiErrorKind = "no_key" | "auth" | "unavailable" | "refused" | "truncated" | "unreadable";

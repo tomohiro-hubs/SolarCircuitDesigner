@@ -8,7 +8,7 @@ import { AI_MODELS } from "../worker/ai";
 import worker, { type Env } from "../worker/index";
 
 const TOKEN = "test-gateway-token";
-const FAKE_KEY = "sk-ant-test-key-xyz";
+const FAKE_KEY = "sk-ant-test-key-not-real-xyz";
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
@@ -179,6 +179,14 @@ describe("型式から仕様を調べる", () => {
     // SDK 1.x は API キーを Authorization: Bearer で送る。
     expect(seen[0]).toBe("Bearer sk-ant-from-store-abc");
   });
+
+  it("Secrets Store の値がキーの形でなければ（先に置いた仮の値など）使わず、Worker の secret も無ければ 503", async () => {
+    const { fetcher, requests } = fakeAnthropic([searchReply("…", []), jsonReply(goodValues)]);
+    const store = { get: async () => "placeholder-until-portal" } as unknown as SecretsStoreSecret;
+    const response = await call("/api/spec-lookup", { kind: "panel", model: "A" }, env({ AI_FETCH: fetcher, ANTHROPIC_KEY_STORE: store, ANTHROPIC_API_KEY: undefined }));
+    expect(response.status).toBe(503);
+    expect(requests).toHaveLength(0);
+  });
 });
 
 describe("AI自動設計の考察文", () => {
@@ -217,5 +225,12 @@ describe("GET /api/ai/config", () => {
     expect(ok.data.uses[0]).toMatchObject({ provider: "anthropic", model: "claude-sonnet-5-5", last3: "xyz", configured: true, secretName: null });
     expect(JSON.stringify(ok.data)).not.toContain(FAKE_KEY);
     expect((await call("/api/ai/config", undefined, env())).status).toBe(401);
+  });
+
+  it("仮の値だけのときは「設定されていない」と答える（下3桁を出さない）", async () => {
+    const store = { get: async () => "placeholder-until-portal" } as unknown as SecretsStoreSecret;
+    const res = await call("/api/ai/config", undefined, env({ ANTHROPIC_KEY_STORE: store, ANTHROPIC_API_KEY: undefined }), { "X-Portal-Server-Call": "schedule" });
+    expect(res.status).toBe(200);
+    expect(res.data.uses[0]).toMatchObject({ configured: false, last3: null, secretName: null });
   });
 });

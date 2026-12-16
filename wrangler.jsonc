@@ -52,8 +52,8 @@
     {
       "binding": "DB",
       "database_name": "solar-circuit-designer",
-      // 本番の D1 を作ったら（npx wrangler d1 create solar-circuit-designer）、出た ID に置き換える。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // 本番の D1（2026-12-16 に npx wrangler d1 create solar-circuit-designer --location apac で作った）。
+      "database_id": "187b461a-c022-47e1-bf15-ef848f18e467",
       "migrations_dir": "migrations"
     }
   ],
