@@ -63,15 +63,20 @@ const newPanel = {
 };
 
 describe("一覧", () => {
-  it("初期データは全部「未照合」で、危ない値の行は入っていない", async () => {
+  it("初期データは全部「未照合」で、危ない値の行は直した値で入るか、入っていない", async () => {
     const { status, data } = await call("GET", "/api/presets");
     expect(status).toBe(200);
-    expect(data.panels.length).toBeGreaterThan(50);
+    expect(data.panels.length).toBe(62);
     expect(data.pcs.length).toBe(9);
     expect(data.panels.every((p: any) => p.status === "unverified" && p.source === "builtin")).toBe(true);
-    const models = data.panels.map((p: any) => p.model);
-    expect(models).not.toContain("CS6W-565TB-AG");
-    expect(models).not.toContain("JAM66D46710/LB");
+    const byModel = new Map(data.panels.map((p: any) => [p.model, p]));
+    // 2026-12-16 に仕様書と照らして直した行（data/builtin-presets.json の corrections）。
+    expect(byModel.get("CS6W-565TB-AG")).toMatchObject({ tempCoeffVoc: -0.25, isc: 13.75 });
+    expect(byModel.get("JAM66D46-710/LB")).toMatchObject({ vmp: 40.8, voc: 48.6, tempCoeffVoc: -0.25 });
+    expect(byModel.has("JAM66D46710/LB")).toBe(false);
+    expect(byModel.get("LR7-72HYD-660M")).toMatchObject({ tempCoeffIsc: 0.05 });
+    // -J 版の仕様書が見つからず、Isc 温度係数 0.8 のままなので入れない。
+    expect(byModel.has("JKM590N-72HL4-BDV-J")).toBe(false);
     expect(data.panels.every((p: any) => p.tempCoeffVoc < 0)).toBe(true);
   });
 });

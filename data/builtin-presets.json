@@ -1,10 +1,167 @@
 {
- "note": "旧版（index.html）に内蔵していたパネル・PCSの値。D1 の初期データ（migrations/0002_seed_builtin.sql）の元。scripts/make-seed.mjs で SQL にする。仕様書と照合していないので、すべて「未照合」で入れる。直した値は corrections に理由と出典を書く。",
- "corrections": [],
+ "note": "旧版（index.html）に内蔵していたパネル・PCSの値。D1 の初期データ（migrations/0002_seed_builtin.sql）の元。scripts/make-seed.mjs で SQL にする。仕様書と照合していないので、すべて「未照合」で入れる。直した値は corrections に理由と出典を書く。 2026-12-16 に、危ない値と空の Isc 温度係数を corrections のとおり直した（ユーザー承認済み）。JKM590N-72HL4-BDV-J・JKM635N-78HL4-BDV-J は -J 版の仕様書が見つからず直していない（前者は Isc 温度係数 0.8 で検証を通らないので入らない）。",
+ "corrections": [
+  {
+   "model": "CS6W-565TB-AG",
+   "changes": {
+    "tempCoeffVoc": {
+     "from": 0.25,
+     "to": -0.25
+    },
+    "isc": {
+     "from": 13.3,
+     "to": 13.75
+    }
+   },
+   "reason": "Voc 温度係数の符号が逆（+0.25）で、低温時の電圧が過小になり直列数が多すぎた。Isc も仕様書と違った。",
+   "sources": [
+    "https://storage.sun.store/public/product_attachment/oj1jCjsl/topbihiku620cs6w-565-595tb-ag.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "JAM66D46710/LB",
+   "changes": {
+    "model": {
+     "from": "JAM66D46710/LB",
+     "to": "JAM66D46-710/LB"
+    },
+    "vmp": {
+     "from": 48.6,
+     "to": 40.8
+    },
+    "tempCoeffVoc": {
+     "from": -0.29,
+     "to": -0.25
+    },
+    "tempCoeffPmax": {
+     "from": -0.3,
+     "to": -0.29
+    }
+   },
+   "reason": "Vmp に Voc の値（48.6）が入っていた。型式のハイフン抜け、温度係数も仕様書と違った。",
+   "sources": [
+    "https://storage.googleapis.com/allegro-offer-attachments/554e2240cc4ebdf467104c2764e39b9eca3a0b8039c8843d611dcf53dce12e4f",
+    "https://solarproof.com.au/datasheets/panel_datasheet_3cda8de1d557aad.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "CHSM78N(DG)/F-BH650",
+   "changes": {
+    "tempCoeffIsc": {
+     "from": 0.36,
+     "to": 0.043
+    }
+   },
+   "reason": "Isc 温度係数が 0.36（桁違い）。",
+   "sources": [
+    "https://storage.sun.store/public/product_attachment/yD8kEwtX/astro20n520chsm78n20dg20f-bh20625-650.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "CHSM78N(DG)/F-BH635",
+   "changes": {
+    "tempCoeffIsc": {
+     "from": "",
+     "to": 0.043
+    }
+   },
+   "reason": "Isc 温度係数が空。",
+   "sources": [
+    "https://storage.sun.store/public/product_attachment/yD8kEwtX/astro20n520chsm78n20dg20f-bh20625-650.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "LP182*182-M-78-MH-600W",
+   "changes": {
+    "tempCoeffIsc": {
+     "from": 0.36,
+     "to": 0.05
+    }
+   },
+   "reason": "Isc 温度係数が 0.36（桁違い）。",
+   "sources": [
+    "https://cdn.enfsolar.com/z/pp/2023/6/9z82skbv3bl2mb/772d92b4b31a58f4224d94ed2758846b.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "CS6W-585T",
+   "changes": {
+    "tempCoeffIsc": {
+     "from": "",
+     "to": 0.05
+    }
+   },
+   "reason": "Isc 温度係数が空。",
+   "sources": [
+    "https://csisolar.co.jp/wp-content/themes/canadian_solar/pdf/CS6W-585-600T.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "JKM720N-66HL5-BDV",
+   "changes": {
+    "tempCoeffIsc": {
+     "from": "",
+     "to": 0.045
+    }
+   },
+   "reason": "Isc 温度係数が空。",
+   "sources": [
+    "https://solarproof.com.au/datasheets/panel_datasheet_JKM700-725N-66HL5-BDV-Z2C2-OC.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "LR-7-72HYD-660M",
+   "changes": {
+    "model": {
+     "from": "LR-7-72HYD-660M",
+     "to": "LR7-72HYD-660M"
+    },
+    "tempCoeffIsc": {
+     "from": "",
+     "to": 0.05
+    }
+   },
+   "reason": "型式のハイフンが余分。Isc 温度係数が空。電気の値は認証前の版（2024-05）の仕様書しか見つからないので直していない。",
+   "sources": [
+    "https://storage.sun.store/public/product_attachment/3vF5GX2N/lr7-72hyd20625-660m.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  },
+  {
+   "model": "AIKO-G640-MCH72Dｗ",
+   "changes": {
+    "model": {
+     "from": "AIKO-G640-MCH72Dｗ",
+     "to": "AIKO-G640-MCH72Dw"
+    }
+   },
+   "reason": "型式の末尾が全角の ｗ。値は旧版（EN_V6.3 2024-02）の仕様書と同じ。新しい版（V3.1 2026-01）は Voc 53.80 で、電圧が高い旧版の値を残した。",
+   "sources": [
+    "https://solarshop.baywa-re.lv/en/documents/aiko-solar-photovoltaics-module-640-mch72d-g-6976601551439-0/380/549.pdf"
+   ],
+   "checkedOn": "2026-12-16",
+   "checkedBy": "AI の調査（人の照合はまだ。一覧では未照合のまま）"
+  }
+ ],
  "panels": [
   {
    "manufacturer": "Aiko Energy Japan",
-   "model": "AIKO-G640-MCH72Dｗ",
+   "model": "AIKO-G640-MCH72Dw",
    "vmp": 45.11,
    "imp": 14.19,
    "pmax": 640,
@@ -35,7 +192,7 @@
    "voc": 56.41,
    "isc": 14.27,
    "tempCoeffVoc": -0.29,
-   "tempCoeffIsc": "",
+   "tempCoeffIsc": 0.043,
    "tempCoeffPmax": -0.29
   },
   {
@@ -47,7 +204,7 @@
    "voc": 57.01,
    "isc": 14.51,
    "tempCoeffVoc": -0.29,
-   "tempCoeffIsc": 0.36,
+   "tempCoeffIsc": 0.043,
    "tempCoeffPmax": -0.29
   },
   {
@@ -148,15 +305,15 @@
   },
   {
    "manufacturer": "JASOLAR",
-   "model": "JAM66D46710/LB",
-   "vmp": 48.6,
+   "model": "JAM66D46-710/LB",
+   "vmp": 40.8,
    "imp": 17.4,
    "pmax": 710,
    "voc": 48.6,
    "isc": 18.51,
-   "tempCoeffVoc": -0.29,
+   "tempCoeffVoc": -0.25,
    "tempCoeffIsc": 0.045,
-   "tempCoeffPmax": -0.3
+   "tempCoeffPmax": -0.29
   },
   {
    "manufacturer": "Leapton Energy",
@@ -167,7 +324,7 @@
    "voc": 54.1,
    "isc": 14.08,
    "tempCoeffVoc": -0.28,
-   "tempCoeffIsc": 0.36,
+   "tempCoeffIsc": 0.05,
    "tempCoeffPmax": -0.35
   },
   {
@@ -220,14 +377,14 @@
   },
   {
    "manufacturer": "LONGi Solar Technology",
-   "model": "LR-7-72HYD-660M",
+   "model": "LR7-72HYD-660M",
    "vmp": 44.85,
    "imp": 14.72,
    "pmax": 660,
    "voc": 54,
    "isc": 15.41,
    "tempCoeffVoc": -0.26,
-   "tempCoeffIsc": "",
+   "tempCoeffIsc": 0.05,
    "tempCoeffPmax": -0.28
   },
   {
@@ -273,8 +430,8 @@
    "imp": 13.3,
    "pmax": 565,
    "voc": 51.6,
-   "isc": 13.3,
-   "tempCoeffVoc": 0.25,
+   "isc": 13.75,
+   "tempCoeffVoc": -0.25,
    "tempCoeffIsc": 0.05,
    "tempCoeffPmax": -0.29
   },
@@ -323,7 +480,7 @@
    "voc": 52.4,
    "isc": 14,
    "tempCoeffVoc": -0.29,
-   "tempCoeffIsc": "",
+   "tempCoeffIsc": 0.05,
    "tempCoeffPmax": -0.29
   },
   {
@@ -623,7 +780,7 @@
    "voc": 49.04,
    "isc": 18.67,
    "tempCoeffVoc": -0.29,
-   "tempCoeffIsc": "",
+   "tempCoeffIsc": 0.045,
    "tempCoeffPmax": -0.29
   },
   {
