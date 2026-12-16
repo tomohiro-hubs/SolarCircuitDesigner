@@ -125,6 +125,59 @@
     };
     const numberOr = (value, fallback) => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? fallback : Number(value));
 
+    // --- 仕様書との照合（パネル・PCS 共通） ---
+    const SPEC_KIND = {
+      panel: { label: 'パネル', api: 'panels', keys: PANEL_SPEC_KEYS },
+      pcs: { label: 'PCS', api: 'pcs', keys: PCS_SPEC_KEYS }
+    };
+    // 照合の画面で比べる仕様値（メーカー・型式は比べない）。
+    const SPEC_CHECK_FIELDS = {
+      panel: [
+        { key: 'pmax', label: 'Pmax（定格出力）', unit: 'W' },
+        { key: 'voc', label: 'Voc（開放電圧）', unit: 'V' },
+        { key: 'vmp', label: 'Vmp（動作電圧）', unit: 'V' },
+        { key: 'isc', label: 'Isc（短絡電流）', unit: 'A' },
+        { key: 'imp', label: 'Imp（動作電流）', unit: 'A' },
+        { key: 'tempCoeffVoc', label: '温度係数（Voc）', unit: '%/℃' },
+        { key: 'tempCoeffIsc', label: '温度係数（Isc）', unit: '%/℃' },
+        { key: 'tempCoeffPmax', label: '温度係数（Pmax）', unit: '%/℃' }
+      ],
+      pcs: [
+        { key: 'ratedPower', label: '定格出力', unit: 'W' },
+        { key: 'efficiency', label: '変換効率', unit: '%' },
+        { key: 'totalCircuits', label: '回路数', unit: '回路' },
+        { key: 'mpptCount', label: 'MPPT数', unit: '' },
+        { key: 'ratedInputVoltage', label: '定格入力電圧', unit: 'V' },
+        { key: 'startupVoltage', label: '起動電圧', unit: 'V' },
+        { key: 'mpptMinVoltage', label: 'MPPT下限', unit: 'V' },
+        { key: 'mpptMaxVoltage', label: 'MPPT上限', unit: 'V' },
+        { key: 'maxInputVoltage', label: '最大入力電圧', unit: 'V' },
+        { key: 'maxInputCurrentPerCircuit', label: '最大入力電流/回路', unit: 'A' },
+        { key: 'maxIscPerCircuit', label: '最大短絡電流/回路', unit: 'A' },
+        { key: 'maxIscTotal', label: '最大短絡電流/PCS合計', unit: 'A' }
+      ]
+    };
+    const isBlank = (value) => value === '' || value === null || value === undefined;
+    // 一覧の値と、AI が仕様書から読んだ値を1項目ずつ比べる。
+    // 数値は丸めずにそのまま比べる（50.27 と 50.3 は「違う」）。AI が見つけられなかった項目は「違う」にしない。
+    // 型式がそのまま見つからなかったとき・別の型式だったときは、比べた結果を出さない（別の型式の値で照合しないため）。
+    const compareWithDraft = (kind, item, draft) => {
+      if (!item || !draft) return null;
+      if (!draft.exactModelFound) return { usable: false, reason: 'notFound', rows: [] };
+      if (normalizeKey(draft.values.model) !== normalizeKey(item.model)) return { usable: false, reason: 'otherModel', aiModel: draft.values.model, rows: [] };
+      const rows = SPEC_CHECK_FIELDS[kind].map(field => {
+        const registered = item[field.key];
+        const ai = draft.values[field.key];
+        let result;
+        if (isBlank(ai)) result = 'missing';
+        else if (isBlank(registered)) result = 'diff';
+        else result = Number(registered) === Number(ai) ? 'match' : 'diff';
+        return { ...field, registered, ai, result };
+      });
+      const count = (r) => rows.filter(row => row.result === r).length;
+      return { usable: true, rows, match: count('match'), diff: count('diff'), missing: count('missing') };
+    };
+
     // ==========================================
     // Logic: stringDesign.ts
     // ==========================================
@@ -683,7 +736,8 @@
     );
 
     // --- 仕様書との照合の状態（パネル・PCS 共通） ---
-    const SpecStatus = ({ item, editing, onVerify, onEdit, onCancelEdit }) => {
+    // 「照合する」で照合の画面を開く（値を仕様書と比べ、人が照合済みにする）。
+    const SpecStatus = ({ item, editing, onCheck, onEdit, onCancelEdit }) => {
       if (!item) return null;
       if (editing) {
         return (
@@ -710,8 +764,14 @@
           {(item.sourceUrls || []).map((url, i) => (
             <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline">出典{i + 1}</a>
           ))}
-          {!verified && onVerify && (
-            <button onClick={onVerify} className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold">仕様書と照合済みにする</button>
+          {onCheck && (
+            verified ? (
+              <button type="button" onClick={onCheck} className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold">照合を見直す</button>
+            ) : (
+              <button type="button" onClick={onCheck} className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                <i className="fa-solid fa-list-check mr-1"></i>仕様書と照合する
+              </button>
+            )
           )}
           {onEdit && (
             <button onClick={onEdit} className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold">値を直す</button>
@@ -878,9 +938,26 @@
       updated: { label: '最近登録・変更した順', compare: (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) }
     };
 
+    // 一覧の行の「照合」の欄。押すと照合の画面を開く（未照合なら「照合する」、照合済みなら中身を見直せる）。
+    const CheckStatusButton = ({ item, onCheck, className = '' }) => {
+      const verified = item.status === 'verified';
+      return (
+        <button
+          type="button"
+          onClick={() => onCheck(item)}
+          title={verified ? `照合: ${item.verifiedBy}（${String(item.verifiedAt || '').slice(0, 10)}）` : `値の出どころ: ${SOURCE_LABELS[item.source] || item.source}`}
+          aria-label={`${item.model} の仕様書との照合（${verified ? '照合済み' : '未照合'}）`}
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${verified ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'} ${className}`}
+        >
+          <i className={`fa-solid ${verified ? 'fa-circle-check' : 'fa-triangle-exclamation'}`}></i>
+          {verified ? '照合済み' : <>未照合<span className="font-normal text-amber-700">・照合する</span></>}
+        </button>
+      );
+    };
+
     // --- パネルの一覧（探す・絞り込む・選ぶ） ---
     // 一覧はサーバーから読んだもの（社内で共有）をそのまま画面で絞り込む。件数が増えても数千件までは画面だけで足りる。
-    const PanelCatalogModal = ({ presets, selectedId, onPick, onClose, onRegister, isAdmin, onDelete }) => {
+    const PanelCatalogModal = ({ presets, selectedId, onPick, onClose, onRegister, isAdmin, onDelete, onCheck }) => {
       const [query, setQuery] = useState('');
       const [maker, setMaker] = useState('');
       const [status, setStatus] = useState('all');
@@ -983,7 +1060,6 @@
               <ul className="space-y-2 sm:hidden">
                 {rows.map(p => {
                   const current = p.id === selectedId;
-                  const verified = p.status === 'verified';
                   return (
                     <li key={p.id} className={`rounded-lg border p-3 text-sm ${current ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200'}`}>
                       <div className="flex items-start justify-between gap-2">
@@ -991,10 +1067,7 @@
                           <p className="text-xs text-slate-500">{p.manufacturer}</p>
                           <p className="font-bold text-slate-800 break-all">{p.model}</p>
                         </div>
-                        <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-bold ${verified ? 'text-emerald-700' : 'text-amber-700'}`}>
-                          <i className={`fa-solid ${verified ? 'fa-circle-check' : 'fa-triangle-exclamation'}`}></i>
-                          {verified ? '照合済み' : '未照合'}
-                        </span>
+                        <CheckStatusButton item={p} onCheck={onCheck} className="shrink-0" />
                       </div>
                       <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-600 tabular-nums">
                         <span className="whitespace-nowrap">{p.pmax}W</span>
@@ -1039,7 +1112,6 @@
                   <tbody className="divide-y divide-slate-100">
                     {rows.map(p => {
                       const current = p.id === selectedId;
-                      const verified = p.status === 'verified';
                       return (
                         <tr key={p.id} className={current ? 'bg-indigo-50' : 'hover:bg-slate-50'}>
                           <td className="px-3 py-2 text-slate-600">{p.manufacturer}</td>
@@ -1050,10 +1122,7 @@
                           <td className="px-3 py-2 text-right tabular-nums">{p.isc}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{p.tempCoeffVoc}</td>
                           <td className="px-3 py-2 whitespace-nowrap">
-                            <span className={`inline-flex items-center gap-1 text-xs font-bold ${verified ? 'text-emerald-700' : 'text-amber-700'}`} title={verified ? `照合: ${p.verifiedBy}` : SOURCE_LABELS[p.source] || p.source}>
-                              <i className={`fa-solid ${verified ? 'fa-circle-check' : 'fa-triangle-exclamation'}`}></i>
-                              {verified ? '照合済み' : '未照合'}
-                            </span>
+                            <CheckStatusButton item={p} onCheck={onCheck} />
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-right">
                             {current ? (
@@ -1157,7 +1226,7 @@
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               <i className="fa-solid fa-triangle-exclamation mr-1"></i>
               登録したパネルは社内のみんなの一覧に入り、「仕様書と未照合」と表示されます。
-              値をメーカーの仕様書と照らしたら、選んだあとの「仕様書と照合済みにする」で照合済みにしてください。
+              値をメーカーの仕様書と照らしたら、一覧の「照合する」（または選んだあとの「仕様書と照合する」）から照合済みにしてください。
             </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1">
@@ -1214,8 +1283,236 @@
       );
     };
 
+    // --- 仕様書との照合（一覧の1行を仕様書と比べて、人が照合済みにする。パネル・PCS 共通） ---
+    // だれが入れた行でも（旧版の内蔵データ・利用者の入力・AIの調査）ここで照合できる。
+    // AI の調査は比べる手がかりにするだけ。照合済みにするのは必ず人で、押した人の社員IDと日時が残る。
+    // AI の結果は App 側に持つので、調べている途中で閉じても失われない（開き直すと出る）。
+    const formatSpecValue = (value, unit) => (isBlank(value) ? '—' : `${value}${unit ? ` ${unit}` : ''}`);
+    const SpecCheckModal = ({ kind, item, check, onRunCheck, onVerify, onApplyAi, onEditByHand, onClose }) => {
+      const meta = SPEC_KIND[kind];
+      const loading = !!check && check.status === 'loading';
+      const result = check && check.status === 'done' ? check.result : null;
+      const draft = result ? result.draft : null;
+      const compared = useMemo(() => compareWithDraft(kind, item, draft), [kind, item, draft]);
+      const diffRows = compared && compared.usable ? compared.rows.filter(r => r.result === 'diff') : [];
+      const diffSignature = diffRows.map(r => r.key).join(',');
+      // AI の値で直す項目（違う項目は最初はすべて選んでおく）
+      const [fixKeys, setFixKeys] = useState([]);
+      useEffect(() => { setFixKeys(diffSignature ? diffSignature.split(',') : []); }, [diffSignature]);
+      const [busy, setBusy] = useState('');
+      const [error, setError] = useState('');
+      const [notice, setNotice] = useState('');
+
+      if (!item) {
+        return (
+          <Modal title="仕様書との照合" titleId="spec-check-title" onClose={onClose}>
+            <p className="text-sm text-slate-700">この型式は一覧にありません（ほかの人が削除した可能性があります）。</p>
+          </Modal>
+        );
+      }
+
+      const verified = item.status === 'verified';
+      const chosen = diffRows.filter(r => fixKeys.includes(r.key));
+      const toggleFix = (key) => setFixKeys(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
+
+      const handleVerify = async () => {
+        const lines = [];
+        if (compared && compared.usable && compared.diff > 0) {
+          lines.push(`注意: AIの調査では ${compared.diff}項目が一覧の値と違います（${diffRows.map(r => r.label).join('、')}）。`, '');
+        }
+        lines.push(`${meta.label}「${item.model}」の全ての値を、メーカーの仕様書（データシート）と照らし合わせましたか？`);
+        lines.push('照合済みにすると、あなたの社員IDと日時が記録されます。');
+        if (!confirm(lines.join('\n'))) return;
+        setBusy('verify');
+        setError('');
+        setNotice('');
+        try {
+          await onVerify(kind, item);
+        } catch (e) {
+          setError(`照合済みにできませんでした。${e && e.message ? e.message : e}`);
+        } finally {
+          setBusy('');
+        }
+      };
+
+      const handleApply = async () => {
+        if (chosen.length === 0) return;
+        const next = pickSpec(item, meta.keys);
+        chosen.forEach(r => { next[r.key] = r.ai; });
+        if (kind === 'panel') {
+          const safety = validatePanelSafety(next);
+          if (safety.length > 0) { setError(`AIの値にすると値に問題が出るため、直せません。\n${safety.join('\n')}`); return; }
+        }
+        const list = chosen.map(r => `・${r.label}: ${formatSpecValue(r.registered, r.unit)} → ${formatSpecValue(r.ai, r.unit)}`).join('\n');
+        if (!confirm(`${meta.label}「${item.model}」の次の値を、AIが仕様書から読んだ値に直します。\n${list}\n\n社内のみんなの一覧が変わります。直した行は「仕様書と未照合」になります${verified ? '（いまの「照合済み」は外れます）' : ''}。直しますか？`)) return;
+        // 直した値の出どころとして、AI が読んだ仕様書の URL を出典に足す（今の出典も残す。10件まで）。
+        const sourceUrls = [...new Set([...(draft.sourceUrls || []), ...(item.sourceUrls || [])])].slice(0, 10);
+        setBusy('apply');
+        setError('');
+        setNotice('');
+        try {
+          await onApplyAi(kind, item, next, sourceUrls);
+          setNotice(`${chosen.length}項目を直しました。仕様書と照らしてから「仕様書と照合済みにする」を押してください。`);
+        } catch (e) {
+          setError(`直せませんでした。${e && e.message ? e.message : e}`);
+        } finally {
+          setBusy('');
+        }
+      };
+
+      const date = (value) => String(value || '').slice(0, 10);
+      const showAi = compared && compared.usable;
+      return (
+        <Modal
+          title={`${meta.label}の仕様書との照合`}
+          titleId="spec-check-title"
+          onClose={onClose}
+          footer={(
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={onClose} className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200">閉じる</button>
+                {onEditByHand && (
+                  <button type="button" onClick={() => onEditByHand(item)} disabled={!!busy || loading} className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50" title="設計欄でこの型式を選び、値を手で直します">
+                    <i className="fa-solid fa-pen mr-1"></i>値を手で直す
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {chosen.length > 0 && (
+                  <button type="button" onClick={handleApply} disabled={!!busy || loading} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">
+                    <i className={`fa-solid ${busy === 'apply' ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}`}></i>
+                    選んだ{chosen.length}項目をAIの値に直す
+                  </button>
+                )}
+                {!verified && (
+                  <button type="button" onClick={handleVerify} disabled={!!busy || loading} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    <i className={`fa-solid ${busy === 'verify' ? 'fa-spinner fa-spin' : 'fa-circle-check'}`}></i>
+                    仕様書と照合済みにする
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        >
+          <div className="space-y-4 text-sm">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+              <p className="text-xs text-slate-500">{item.manufacturer}</p>
+              <p className="text-base font-bold text-slate-800 break-all">{item.model}</p>
+              <p className={`inline-flex items-center gap-1 text-xs font-bold ${verified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <i className={`fa-solid ${verified ? 'fa-circle-check' : 'fa-triangle-exclamation'}`}></i>
+                {verified ? `仕様書と照合済み（${item.verifiedBy}・${date(item.verifiedAt)}）` : '仕様書と未照合'}
+              </p>
+              <p className="flex flex-wrap gap-x-3 text-xs text-slate-600">
+                <span className="whitespace-nowrap">値の出どころ: {SOURCE_LABELS[item.source] || item.source}</span>
+                {item.createdBy && <span className="whitespace-nowrap">登録: {item.createdBy}（{date(item.createdAt)}）</span>}
+                {item.updatedBy && <span className="whitespace-nowrap">最終変更: {item.updatedBy}（{date(item.updatedAt)}）</span>}
+              </p>
+              {item.note && <p className="text-xs text-slate-600 whitespace-pre-wrap">メモ: {item.note}</p>}
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                {(item.sourceUrls || []).map((url, i) => (
+                  <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline break-all">登録の出典{i + 1}</a>
+                ))}
+                <a href={`https://www.google.com/search?q=${encodeURIComponent(`${item.manufacturer || ''} ${item.model} datasheet`.trim())}`} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline">
+                  仕様書をWebで探す<i className="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+                </a>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              {'照合のしかた: メーカーの仕様書（データシート）を開き、下の値を1つずつ照らします。すべて合っていれば「仕様書と照合済みにする」を押します。合わない値は「値を手で直す」で直してください（AIで比べたときは、AIの値に直すこともできます）。'}
+            </p>
+
+            <div className="rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onRunCheck(kind, item)}
+                  disabled={loading || !!busy}
+                  className="px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold"
+                >
+                  <i className={`fa-solid ${loading ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'} mr-1`}></i>
+                  {loading ? 'AIが仕様書を調べています（1〜3分）' : result ? 'AIでもう一度調べる' : 'AIで仕様書と比べる'}
+                </button>
+                <span className="text-slate-600">AIがメーカーの仕様書を探し、一覧の値と1項目ずつ比べます。1回 約0.2ドルかかります。AIの結果だけでは照合済みになりません。</span>
+              </div>
+              {loading && <p className="text-slate-600">この画面を閉じても調べ続けます。終わったら、もう一度開くと結果が出ます。</p>}
+              {check && check.status === 'error' && <p className="text-red-700 font-bold">{check.error}</p>}
+              {compared && !compared.usable && compared.reason === 'notFound' && (
+                <p className="text-red-700 font-bold">AIは、型式が完全に一致する仕様書を見つけられませんでした。比べた結果は出していません。仕様書を探して、自分で照らしてください。</p>
+              )}
+              {compared && !compared.usable && compared.reason === 'otherModel' && (
+                <p className="text-red-700 font-bold">AIが見つけた型式「{compared.aiModel}」は、この行の型式と違います。別の型式の仕様書なので、比べた結果は出していません。</p>
+              )}
+              {showAi && (
+                <p className={`font-bold ${compared.diff > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                  AIの調査では、{compared.rows.length}項目中 {compared.match}項目が一致
+                  {compared.diff > 0 && `、${compared.diff}項目が違います`}
+                  {compared.missing > 0 && `（${compared.missing}項目は仕様書に見つかりませんでした）`}。
+                  {compared.diff === 0 && '一致していても、照合済みにする前に仕様書そのものを見て確かめてください。'}
+                </p>
+              )}
+              {draft && draft.datasheetVersion && <p className="text-slate-700">仕様書の版: {draft.datasheetVersion}</p>}
+              {draft && draft.notes && <p className="text-slate-700 whitespace-pre-wrap">確かめること: {draft.notes}</p>}
+              {result && result.sources.length > 0 && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <span className="text-slate-600">AIが読んだ仕様書:</span>
+                  {result.sources.map((source, i) => (
+                    <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline break-all">
+                      {source.title || `出典${i + 1}`}
+                    </a>
+                  ))}
+                </div>
+              )}
+              {result && (
+                <details>
+                  <summary className="cursor-pointer text-slate-600">AIの調査の報告文を見る</summary>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700">{result.report}</p>
+                </details>
+              )}
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs text-slate-500">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-bold">項目</th>
+                    <th scope="col" className="px-3 py-2 text-right font-bold">一覧の値</th>
+                    {showAi && <th scope="col" className="px-3 py-2 text-right font-bold">仕様書（AI）</th>}
+                    {showAi && <th scope="col" className="px-3 py-2 font-bold">結果</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(showAi ? compared.rows : SPEC_CHECK_FIELDS[kind].map(f => ({ ...f, registered: item[f.key] }))).map(row => (
+                    <tr key={row.key} className={row.result === 'diff' ? 'bg-red-50' : ''}>
+                      <td className="px-3 py-2 text-slate-700">{row.label}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap font-bold text-slate-800">{formatSpecValue(row.registered, row.unit)}</td>
+                      {showAi && <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${row.result === 'diff' ? 'font-bold text-red-700' : 'text-slate-600'}`}>{formatSpecValue(row.ai, row.unit)}</td>}
+                      {showAi && (
+                        <td className="px-3 py-2 text-xs whitespace-nowrap">
+                          {row.result === 'match' && <span className="font-bold text-emerald-700"><i className="fa-solid fa-check mr-1"></i>一致</span>}
+                          {row.result === 'missing' && <span className="text-slate-400">仕様書に無し</span>}
+                          {row.result === 'diff' && (
+                            <label className="inline-flex items-center gap-1.5 font-bold text-red-700">
+                              <input type="checkbox" checked={fixKeys.includes(row.key)} onChange={() => toggleFix(row.key)} className="h-4 w-4 rounded border-slate-300" aria-label={`${row.label} をAIの値に直す`} />
+                              違う（AIの値に直す）
+                            </label>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {notice && <p className="text-sm font-bold text-emerald-700" role="status">{notice}</p>}
+            {error && <p className="text-sm font-bold text-red-700 whitespace-pre-wrap" role="alert">{error}</p>}
+          </div>
+        </Modal>
+      );
+    };
+
     // --- Panel Form ---
-    const PanelForm = ({ panel, onChange, onPresetSelect, presets, onSaveCustom, editing, onVerify, onEdit, onCancelEdit, lookup, onLookup, onOpenCatalog, onOpenRegister, onRegisterFromLookup }) => {
+    const PanelForm = ({ panel, onChange, onPresetSelect, presets, onSaveCustom, editing, onCheck, onEdit, onCancelEdit, lookup, onLookup, onOpenCatalog, onOpenRegister, onRegisterFromLookup }) => {
       // 一覧から選んだ型式は、「値を直す」を押したときだけ入力できる。
       const selected = panel.presetId ? presets.find(p => p.id === panel.presetId) : null;
       const isEditable = !selected || editing;
@@ -1280,7 +1577,7 @@
               </button>
             </div>
           </div>
-          <SpecStatus item={selected} editing={editing} onVerify={onVerify} onEdit={onEdit} onCancelEdit={onCancelEdit} />
+          <SpecStatus item={selected} editing={editing} onCheck={onCheck} onEdit={onEdit} onCancelEdit={onCancelEdit} />
           <p className="text-xs text-red-500 mt-2 font-bold">
             ※ パネルの仕様は必ず仕様書を確認して数値が間違っていないか確認してください
           </p>
@@ -1351,7 +1648,7 @@
     };
 
     // --- PCS List Form (Updated) ---
-    const PcsListForm = ({ pcsList, onAdd, onBulkAdd, onRemove, onChange, onPresetSelect, presets = [], onSaveCustom, editingPcsId, onVerify, onEdit, onCancelEdit, lookups = {}, onLookup }) => {
+    const PcsListForm = ({ pcsList, onAdd, onBulkAdd, onRemove, onChange, onPresetSelect, presets = [], onSaveCustom, editingPcsId, onCheck, onEdit, onCancelEdit, lookups = {}, onLookup }) => {
       const [bulkCount, setBulkCount] = useState(1);
 
       return (
@@ -1395,7 +1692,7 @@
               <SpecStatus
                 item={selected}
                 editing={editing}
-                onVerify={onVerify ? () => onVerify(pcs.id) : undefined}
+                onCheck={onCheck ? () => onCheck(pcs.id) : undefined}
                 onEdit={onEdit ? () => onEdit(pcs.id) : undefined}
                 onCancelEdit={onCancelEdit ? () => onCancelEdit(pcs.id) : undefined}
               />
@@ -2608,7 +2905,7 @@
         setRegisterDraft(null);
         setCatalogOpen(false);
         if (useNow) handlePickPanel(item);
-        alert(`パネル「${item.model}」を一覧に登録しました（仕様書と未照合）。\n${useNow ? '設計にこの型式を使います。' : ''}仕様書と照らし合わせたら「仕様書と照合済みにする」を押してください。`);
+        alert(`パネル「${item.model}」を一覧に登録しました（仕様書と未照合）。\n${useNow ? '設計にこの型式を使います。' : ''}「仕様書と照合する」から、仕様書と照らして照合済みにしてください。`);
       }, [registerPanel, handlePickPanel]);
 
       const handlePickFromModal = useCallback((item) => {
@@ -2641,23 +2938,58 @@
           setEditingPanel(false);
           setPanelLookup(null);
           setPanel(prev => ({ ...prev, ...pickSpec(item, PANEL_SPEC_KEYS), presetId: item.id }));
-          alert(`パネル「${item.model}」を${editingPanel ? '更新' : '登録'}しました（仕様書と未照合）。\n仕様書と照らし合わせたら「仕様書と照合済みにする」を押してください。`);
+          alert(`パネル「${item.model}」を${editingPanel ? '更新' : '登録'}しました（仕様書と未照合）。\n「仕様書と照合する」から、仕様書と照らして照合済みにしてください。`);
         } catch (e) {
           reportApiError(e, '保存');
         }
       }, [panel, panelPresets, editingPanel, panelLookup, loadPresets, registerPanel, reportApiError]);
 
-      const handleVerifyPanel = useCallback(async () => {
-        const selected = panel.presetId ? panelPresets.find(p => p.id === panel.presetId) : null;
-        if (!selected) return;
-        if (!confirm(`パネル「${selected.model}」の全ての値を、メーカーの仕様書（データシート）と照らし合わせましたか？\n照合済みにすると、あなたの社員IDと日時が記録されます。`)) return;
+      // --- 仕様書との照合の画面（パネル・PCS 共通。一覧の行・設計欄の「仕様書と照合する」から開く） ---
+      // checkTarget: { kind, id, pcsSlotId? }（null なら閉じている）。specChecks: 行ごとの AI の調査の結果。
+      const [checkTarget, setCheckTarget] = useState(null);
+      const [specChecks, setSpecChecks] = useState({});
+      const runSpecCheck = useCallback(async (kind, item) => {
+        const key = `${kind}:${item.id}`;
+        setSpecChecks(prev => ({ ...prev, [key]: { status: 'loading' } }));
         try {
-          await apiRequest(`panels/${encodeURIComponent(selected.id)}/verify`, { method: 'POST', body: { version: selected.version } });
-          await loadPresets();
+          const result = await runSpecLookup(kind, item);
+          setSpecChecks(prev => ({ ...prev, [key]: { status: 'done', result } }));
         } catch (e) {
-          reportApiError(e, '照合済みに');
+          setSpecChecks(prev => ({ ...prev, [key]: { status: 'error', error: e.message } }));
         }
-      }, [panel.presetId, panelPresets, loadPresets, reportApiError]);
+      }, [runSpecLookup]);
+      // 照合済みにする（押した人の社員IDと日時がサーバーに残る）。ほかの人が先に変えていたら一覧を読み直して知らせる。
+      const verifySpecItem = useCallback(async (kind, item) => {
+        try {
+          await apiRequest(`${SPEC_KIND[kind].api}/${encodeURIComponent(item.id)}/verify`, { method: 'POST', body: { version: item.version } });
+        } catch (e) {
+          if (e && e.status === 409) await loadPresets();
+          throw e;
+        }
+        await loadPresets();
+        setCheckTarget(null);
+      }, [loadPresets]);
+      // AI が仕様書から読んだ値で直す（値が変わるので、サーバーが「仕様書と未照合」に戻す）。
+      const applyAiValues = useCallback(async (kind, item, values, sourceUrls) => {
+        try {
+          await apiRequest(`${SPEC_KIND[kind].api}/${encodeURIComponent(item.id)}`, { method: 'PUT', body: { ...values, sourceUrls, version: item.version } });
+        } catch (e) {
+          if (e && e.status === 409) await loadPresets();
+          throw e;
+        }
+        await loadPresets();
+      }, [loadPresets]);
+      // 値を手で直す: パネルはこの型式を設計欄で選んで「値を直す」に、PCS は開いた PCS 欄を「値を直す」にする。
+      const editSpecByHand = useCallback((target, item) => {
+        setCheckTarget(null);
+        if (target.kind === 'panel') {
+          setCatalogOpen(false);
+          handlePickPanel(item);
+          setEditingPanel(true);
+        } else if (target.pcsSlotId) {
+          setEditingPcsId(target.pcsSlotId);
+        }
+      }, [handlePickPanel]);
 
       const handleCancelEditPanel = useCallback(() => {
         const selected = panel.presetId ? panelPresets.find(p => p.id === panel.presetId) : null;
@@ -2859,24 +3191,16 @@
           // 同じ型式を選んでいる PCS には、直した値をそろえて入れる。
           setPcsList(prev => prev.map(item => (item.id === id || (item.presetId && item.presetId === result.item.id))
             ? { ...item, ...pickSpec(result.item, PCS_SPEC_KEYS), presetId: result.item.id } : item));
-          alert(`PCS「${result.item.model}」を${editing ? '更新' : '登録'}しました（仕様書と未照合）。\n仕様書と照らし合わせたら「仕様書と照合済みにする」を押してください。`);
+          alert(`PCS「${result.item.model}」を${editing ? '更新' : '登録'}しました（仕様書と未照合）。\n「仕様書と照合する」から、仕様書と照らして照合済みにしてください。`);
         } catch (e) {
           reportApiError(e, '保存');
         }
       }, [pcsList, pcsPresets, editingPcsId, pcsLookups, loadPresets, reportApiError]);
 
-      const handleVerifyPcs = useCallback(async (id) => {
-        const pcs = pcsList.find(p => p.id === id);
-        const selected = pcs && pcs.presetId ? pcsPresets.find(p => p.id === pcs.presetId) : null;
-        if (!selected) return;
-        if (!confirm(`PCS「${selected.model}」の全ての値を、メーカーの仕様書（データシート）と照らし合わせましたか？\n照合済みにすると、あなたの社員IDと日時が記録されます。`)) return;
-        try {
-          await apiRequest(`pcs/${encodeURIComponent(selected.id)}/verify`, { method: 'POST', body: { version: selected.version } });
-          await loadPresets();
-        } catch (e) {
-          reportApiError(e, '照合済みに');
-        }
-      }, [pcsList, pcsPresets, loadPresets, reportApiError]);
+      const openPcsCheck = useCallback((slotId) => {
+        const pcs = pcsList.find(p => p.id === slotId);
+        if (pcs && pcs.presetId) setCheckTarget({ kind: 'pcs', id: pcs.presetId, pcsSlotId: slotId });
+      }, [pcsList]);
 
       const handleCancelEditPcs = useCallback((id) => {
         const pcs = pcsList.find(p => p.id === id);
@@ -3389,7 +3713,7 @@
                       presets={panelPresets}
                       onSaveCustom={handleSaveCustomPanel}
                       editing={editingPanel}
-                      onVerify={handleVerifyPanel}
+                      onCheck={() => panel.presetId && setCheckTarget({ kind: 'panel', id: panel.presetId })}
                       onEdit={() => setEditingPanel(true)}
                       onCancelEdit={handleCancelEditPanel}
                       lookup={panelLookup}
@@ -3407,6 +3731,7 @@
                       onRegister={openRegisterBlank}
                       isAdmin={me.isAdmin}
                       onDelete={handleDeleteCustomPanel}
+                      onCheck={(item) => setCheckTarget({ kind: 'panel', id: item.id })}
                     />
                   )}
                   {registerDraft && (
@@ -3417,6 +3742,19 @@
                       onRegister={handleRegisterFromModal}
                       onPickExisting={handlePickFromModal}
                       runSpecLookup={runSpecLookup}
+                    />
+                  )}
+                  {/* 照合の画面はパネル・PCS で共通（一覧のモーダルの上に重ねて開く） */}
+                  {checkTarget && (
+                    <SpecCheckModal
+                      kind={checkTarget.kind}
+                      item={(checkTarget.kind === 'panel' ? panelPresets : pcsPresets).find(p => p.id === checkTarget.id) || null}
+                      check={specChecks[`${checkTarget.kind}:${checkTarget.id}`]}
+                      onRunCheck={runSpecCheck}
+                      onVerify={verifySpecItem}
+                      onApplyAi={applyAiValues}
+                      onEditByHand={(item) => editSpecByHand(checkTarget, item)}
+                      onClose={() => setCheckTarget(null)}
                     />
                   )}
                   
@@ -3498,7 +3836,7 @@
                     presets={pcsPresets}
                     onSaveCustom={handleSaveCustomPcs}
                     editingPcsId={editingPcsId}
-                    onVerify={handleVerifyPcs}
+                    onCheck={openPcsCheck}
                     onEdit={(id) => setEditingPcsId(id)}
                     onCancelEdit={handleCancelEditPcs}
                     lookups={pcsLookups}
