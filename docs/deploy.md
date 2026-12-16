@@ -21,6 +21,14 @@ npx wrangler d1 create solar-circuit-designer
 
 出た `database_id` を `wrangler.jsonc` の `d1_databases[0].database_id`（今は 0 が並んだ仮の値）に入れて、コミットする。
 
+本番の D1 を変える前（`migrations apply --remote` と 3. のデプロイの前）には、毎回バックアップを取る。
+この Mac のデータ保護フックは、3時間以内のバックアップが無いと本番の D1 を使うコマンドを止める（作ったばかりの空の D1 でも同じ）。
+`var/` は `.gitignore` に入れてあり、コミットされない。
+
+```bash
+npx wrangler d1 export solar-circuit-designer --remote --output var/solar-circuit-designer-$(date +%Y%m%d-%H%M).sql
+```
+
 ```bash
 npx wrangler d1 migrations apply solar-circuit-designer --remote
 ```
@@ -29,14 +37,23 @@ npx wrangler d1 migrations apply solar-circuit-designer --remote
 
 ## 2. 秘密の値
 
-1. **Anthropic の API キー**（Secrets Store）
-   - ポータルの管理画面「API キー」で、Secrets Store（`cc1a09b3d0e14240a0c84098071cfb64`）に `SOLARCIRCUIT_ANTHROPIC_API_KEY` を作って値を入れる。
+1. **Anthropic の API キー**（Secrets Store の `SOLARCIRCUIT_ANTHROPIC_API_KEY`）
    - **デプロイより前に作る。** 無いと `wrangler deploy` が失敗する。
+   - ポータルの管理画面「API キー」は、一覧（EESchedule の `app/shared/ai-keys.ts` の `KEY_SLOTS`）に載ったアプリの secret しか作れない。
+     ポータル側にこのアプリを足す（4.）までは、次のコマンドで作る。値は聞かれたところで貼る（`--value` は履歴に残るので使わない）。
+
+     ```bash
+     npx wrangler secrets-store secret create cc1a09b3d0e14240a0c84098071cfb64 --name SOLARCIRCUIT_ANTHROPIC_API_KEY --scopes workers --remote
+     ```
+
+     ポータル側に足したあとは、キーの入れ替えをポータルの管理画面でできる。
    - Secrets Store が使えないときだけ、Worker の secret に入れる: `npx wrangler secret put ANTHROPIC_API_KEY`
 2. **中継の合言葉**: `npx wrangler secret put PORTAL_GATEWAY_TOKEN`
    - EESchedule 側でこのアプリへ中継するときに付ける値と同じにする。空や短い値にしない。
 
 ## 3. デプロイ
+
+1. の手順でバックアップを取ってから（3時間以内のものが無ければ取り直す）:
 
 ```bash
 npm run deploy
@@ -55,7 +72,9 @@ EESchedule の `docs/portal-apps-migration-plan.md` §11 のとおり、次を�
 - `functions/solar-circuit/[[path]].ts`: 中継の入口
 - **`/solar-circuit`（末尾の / なし）は `/solar-circuit/` へ転送する。** 画面は相対パス（`assets/…`・`api/…`）で読むので、
   末尾の / が無いとポータル本体の `/assets`・`/api` に届く。画面の先頭にも / を付け直す処理を入れてあるが、ポータル側でも揃える。
-- 管理画面「API キー」の一覧: このアプリの `GET /api/ai/config`（合言葉と `X-Portal-Server-Call: schedule` が必須）を読む。
+- `app/shared/ai-keys.ts` の `KEY_SLOTS`: `store("solarcircuit", "Solar Circuit Designer", "SOLARCIRCUIT", "anthropic")`
+  （secret の名前が `SOLARCIRCUIT_ANTHROPIC_API_KEY` になる）。管理画面「API キー」は、このアプリの `GET /api/ai/config`
+  （合言葉と `X-Portal-Server-Call: schedule` が必須）でモデル・effort・キーの下3桁を読む。
 
 ## 5. デプロイ後の確認
 
@@ -63,7 +82,13 @@ EESchedule の `docs/portal-apps-migration-plan.md` §11 のとおり、次を�
 2. パネルとPCSの一覧が出る。型式を選ぶと「仕様書と未照合（旧版の内蔵データ）」と出る。
 3. 「設計シミュレーション実行」と Excel 出力が動く。
 4. カスタムで試しの型式を1つ登録 → 「仕様書と照合済みにする」→「値を直す」で未照合に戻る → 管理者が削除。
-5. 「AIで仕様を調べる」を1回だけ試す（実際に料金がかかる。検索結果の量しだいで、1回およそ数十〜百数十円）。トークン数と検索回数は D1 の `ai_usage` 表に残る。
+5. 「AIで仕様を調べる」を1回だけ試す。実際に料金がかかる（額はまだ測っていない。検索の回数と読んだページの量で変わるので、
+   1回目の `ai_usage` のトークン数と検索回数から確かめる）。
+   - **AI の呼び出しは、ここが初めての本物の呼び出し。** 試験と手元の確認は、作り物の応答でしか確かめていない。
+   - 失敗したら Workers Logs の `[spec-lookup:failed] kind=… detail=…` を見る。
+     `detail=http_400` なら要求の形（Web 検索のツール・beta・構造化出力の指定）が API に合っていない。
+     `detail=timeout` や、長く待ったあとの失敗なら時間の問題（1回目の検索は最長 240 秒で打ち切る）。
+     `kind=auth` ならキーの問題。
 6. Cloudflare のダッシュボードの Workers Logs に、エラーが出ていないこと。
 
 ## 6. 旧版からの切り替え

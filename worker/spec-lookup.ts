@@ -184,7 +184,7 @@ export async function specLookup(context: RequestContext<SpecLookupEnv>): Promis
   } catch (error) {
     if (error instanceof AiCallError) {
       await settleAiUse(env.DB, usageId, false, addUsage(usage, error.usage), error.kind);
-      console.warn(`[spec-lookup:failed] kind=${error.kind}`);
+      console.warn(`[spec-lookup:failed] kind=${error.kind} detail=${error.detail ?? "-"}`);
       return json({ error: aiErrorMessage(error.kind) }, { status: error.kind === "refused" || error.kind === "truncated" || error.kind === "unreadable" ? 422 : 503 });
     }
     await settleAiUse(env.DB, usageId, false, usage, "unavailable");

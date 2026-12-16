@@ -2,3 +2,5 @@ node_modules/
 dist/
 .dev.vars
 .wrangler/
+# 本番 D1 のバックアップ（wrangler d1 export --remote）。社内のデータなのでコミットしない。
+var/

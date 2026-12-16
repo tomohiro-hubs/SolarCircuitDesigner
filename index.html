@@ -689,6 +689,9 @@
       const loading = lookup && lookup.status === 'loading';
       const result = lookup && lookup.status === 'done' ? lookup.result : null;
       const draft = result ? result.draft : null;
+      // 型式の比べ方は一覧と同じ（全角・半角、大文字・小文字、空白の違いは同じとみなす）。
+      const keyOf = (value) => String(value || '').normalize('NFKC').toUpperCase().replace(/\s+/g, '');
+      const replacedModel = draft && draft.exactModelFound && lookup.requestedModel && keyOf(draft.values.model) !== keyOf(lookup.requestedModel);
       return (
         <div className="mb-4 rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -711,6 +714,11 @@
                 <i className="fa-solid fa-triangle-exclamation mr-1"></i>
                 {result.notice}
               </p>
+              {replacedModel && (
+                <p className="text-red-700 font-bold">
+                  入力した型式「{lookup.requestedModel}」と、AIが見つけた型式「{draft.values.model}」が違います。型式欄はAIの型式に置き換えました。別の型式の値でないか、仕様書で確かめてください。
+                </p>
+              )}
               {draft.datasheetVersion && <p className="text-slate-700">仕様書の版: {draft.datasheetVersion}</p>}
               {draft.errors.length > 0 && (
                 <ul className="list-disc pl-5 text-red-700">
@@ -2052,7 +2060,7 @@
         try {
           const result = await runSpecLookup('panel', panel);
           setPanel(prev => (prev.presetId ? prev : applyDraft(prev, result.draft, PANEL_SPEC_KEYS)));
-          setPanelLookup({ status: 'done', result });
+          setPanelLookup({ status: 'done', result, requestedModel: panel.model });
         } catch (e) {
           setPanelLookup({ status: 'error', error: e.message });
         }
@@ -2267,7 +2275,7 @@
         try {
           const result = await runSpecLookup('pcs', pcs);
           setPcsList(prev => prev.map(item => (item.id === id && !item.presetId ? applyDraft(item, result.draft, PCS_SPEC_KEYS) : item)));
-          setPcsLookups(prev => ({ ...prev, [id]: { status: 'done', result } }));
+          setPcsLookups(prev => ({ ...prev, [id]: { status: 'done', result, requestedModel: pcs.model } }));
         } catch (e) {
           setPcsLookups(prev => ({ ...prev, [id]: { status: 'error', error: e.message } }));
         }

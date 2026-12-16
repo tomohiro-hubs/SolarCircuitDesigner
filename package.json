@@ -8,7 +8,7 @@
     "build": "npm run typecheck && node scripts/build-app.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
     "test": "vitest run",
-    "dev:worker": "node scripts/build-app.mjs && wrangler d1 migrations apply solar-circuit-designer --local && wrangler dev --port 8787 --var PORTAL_AUTH:false --var DEV_USER_ID:local-dev",
+    "dev:worker": "node scripts/build-app.mjs && CI=1 wrangler d1 migrations apply solar-circuit-designer --local && wrangler dev --port 8787 --var PORTAL_AUTH:false --var DEV_USER_ID:local-dev",
     "deploy": "npm run build && wrangler deploy",
     "seed:build": "node scripts/make-seed.mjs"
   },

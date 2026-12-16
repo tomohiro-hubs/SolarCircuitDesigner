@@ -63,6 +63,8 @@ export class AiCallError extends Error {
   constructor(
     readonly kind: AiErrorKind,
     readonly usage: AiUsage = ZERO_USAGE,
+    /** 記録用の手がかり（http_400・timeout・connection など）。API の応答の中身は入れない。 */
+    readonly detail: string | null = null,
   ) {
     super(`ai call failed: ${kind}`);
     this.name = "AiCallError";
@@ -107,9 +109,10 @@ function clientFor(env: AiEnv, apiKey: string, timeoutMs: number): Anthropic {
 
 function failureOf(error: unknown, usage: AiUsage): AiCallError {
   if (error instanceof AiCallError) return error;
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return new AiCallError("auth", usage);
-  if (error instanceof Anthropic.APIError) return new AiCallError("unavailable", usage);
-  throw error;
+  if (!(error instanceof Anthropic.APIError)) throw error;
+  const detail = error instanceof Anthropic.APIConnectionTimeoutError ? "timeout" : typeof error.status === "number" ? `http_${error.status}` : "connection";
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return new AiCallError("auth", usage, detail);
+  return new AiCallError("unavailable", usage, detail);
 }
 
 function finish(message: Anthropic.Beta.BetaMessage, usage: AiUsage): void {

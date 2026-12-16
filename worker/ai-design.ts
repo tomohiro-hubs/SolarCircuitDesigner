@@ -187,7 +187,7 @@ async function requestCommentary(context: RequestContext<AiDesignEnv>, facts: st
   } catch (error) {
     const kind = error instanceof AiCallError ? error.kind : "unavailable";
     await settleAiUse(env.DB, usageId, false, error instanceof AiCallError ? error.usage : ZERO_USAGE, kind);
-    console.warn(`[ai-design:commentary-failed] kind=${kind}`);
+    console.warn(`[ai-design:commentary-failed] kind=${kind} detail=${error instanceof AiCallError ? error.detail ?? "-" : "-"}`);
     return null;
   }
 }
