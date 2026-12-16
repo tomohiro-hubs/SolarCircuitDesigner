@@ -32,6 +32,18 @@
     "ADMIN_USER_IDS": "yamazaki"
   },
 
+  // パネル・PCS の仕様（社内で共有）。表は migrations/。初期データは scripts/make-seed.mjs が作る 0002。
+  //   npx wrangler d1 migrations apply solar-circuit-designer --remote
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "solar-circuit-designer",
+      // 本番の D1 を作ったら（npx wrangler d1 create solar-circuit-designer）、出た ID に置き換える。
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
   // secret (値はこのファイルへ書かない。ユーザーが自分で入れる):
   //   npx wrangler secret put PORTAL_GATEWAY_TOKEN   # 中継と共有する合言葉（EESchedule 側と同じ値）
 

@@ -3,24 +3,21 @@
 // `/`・`/assets/...`・`/api/...` が見える）。
 //
 // 画面のファイル（Workers Assets。`run_worker_first = true`）も必ずここを通し、合言葉を確かめてから返す。
+import { json, type RequestContext } from "./http";
 import { authenticate, authErrorResponse, type PortalEnv } from "./portal";
+import { createSpec, deleteSpec, importSpecs, listPresets, updateSpec, verifySpec, type SpecEnv } from "./specs";
 
-export interface Env extends PortalEnv {
+export { json } from "./http";
+export type { RequestContext } from "./http";
+
+export interface Env extends PortalEnv, SpecEnv {
   ASSETS: Fetcher;
   /** 削除などの管理操作をしてよい社員ID（カンマ区切り）。vars に書く。 */
   ADMIN_USER_IDS?: string;
 }
 
-export interface RequestContext {
-  request: Request;
-  env: Env;
-  userId: string;
-  isAdmin: boolean;
-  params: Record<string, string>;
-}
-
 type Method = "GET" | "POST" | "PUT" | "DELETE";
-type Handler = (context: RequestContext) => Response | Promise<Response>;
+type Handler = (context: RequestContext<Env>) => Response | Promise<Response>;
 interface Route {
   pattern: RegExp;
   keys: string[];
@@ -37,12 +34,6 @@ function route(path: string, handlers: Partial<Record<Method, Handler>>): Route 
   return { pattern: new RegExp(`^${source}$`), keys, handlers };
 }
 
-export function json(body: unknown, init: ResponseInit = {}): Response {
-  const headers = new Headers(init.headers);
-  headers.set("cache-control", "no-store");
-  return Response.json(body, { ...init, headers });
-}
-
 export function isAdmin(env: Env, userId: string): boolean {
   return (env.ADMIN_USER_IDS ?? "")
     .split(",")
@@ -53,6 +44,14 @@ export function isAdmin(env: Env, userId: string): boolean {
 
 const ROUTES: Route[] = [
   route("/api/me", { GET: ({ userId, isAdmin: admin }) => json({ userId, isAdmin: admin }) }),
+  route("/api/presets", { GET: listPresets }),
+  route("/api/import", { POST: importSpecs }),
+  route("/api/panels", { POST: createSpec("panel") }),
+  route("/api/panels/:id", { PUT: updateSpec("panel"), DELETE: deleteSpec("panel") }),
+  route("/api/panels/:id/verify", { POST: verifySpec("panel") }),
+  route("/api/pcs", { POST: createSpec("pcs") }),
+  route("/api/pcs/:id", { PUT: updateSpec("pcs"), DELETE: deleteSpec("pcs") }),
+  route("/api/pcs/:id/verify", { POST: verifySpec("pcs") }),
 ];
 
 async function handleApi(request: Request, env: Env, pathname: string, userId: string): Promise<Response> {

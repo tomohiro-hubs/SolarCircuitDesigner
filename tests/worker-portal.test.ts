@@ -10,6 +10,8 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     PORTAL_GATEWAY_TOKEN: TOKEN,
     ADMIN_USER_IDS: "boss",
     ASSETS: { fetch: async () => new Response("<html>asset</html>", { status: 200 }) } as unknown as Fetcher,
+    // この試験では D1 を使う API を呼ばない。
+    DB: {} as D1Database,
     ...overrides,
   };
 }

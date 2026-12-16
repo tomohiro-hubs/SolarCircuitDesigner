@@ -50,223 +50,34 @@
     const AI_DESIGN_ENDPOINT = 'api/ai-design';
 
     // ==========================================
-    // Data Source: Panel Presets
+    // サーバー API（パネル・PCS の一覧は社内で共有。D1 に保存）
+    // 旧版の内蔵データは D1 の初期データ（migrations/0002_seed_builtin.sql）に移した。
     // ==========================================
-    const DEFAULT_PANEL_PRESETS = [
-      { manufacturer: "Aiko Energy Japan", model: "AIKO-G640-MCH72Dｗ", vmp: 45.11, imp: 14.19, pmax: 640, voc: 54.3, isc: 14.96, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.26 },
-      { manufacturer: "Aiko Energy Japan", model: "AIKO-A615-MAH72Mw", vmp: 45.51, imp: 13.51, pmax: 615, voc: 53.7, isc: 14.09, tempCoeffVoc: -0.24, tempCoeffIsc: 0.05, tempCoeffPmax: -0.26 },
-      { manufacturer: "Chint New Energy", model: "CHSM78N(DG)/F-BH635", vmp: 46.62, imp: 13.62, pmax: 635, voc: 56.41, isc: 14.27, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
-      { manufacturer: "Chint New Energy", model: "CHSM78N(DG)/F-BH650", vmp: 47.12, imp: 13.8, pmax: 650, voc: 57.01, isc: 14.51, tempCoeffVoc: -0.29, tempCoeffIsc: 0.36, tempCoeffPmax: -0.29 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-575", vmp: 42.94, imp: 13.39, pmax: 575, voc: 51.1, isc: 14.19, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-580", vmp: 43.11, imp: 13.45, pmax: 580, voc: 51.3, isc: 14.28, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-585", vmp: 43.27, imp: 13.52, pmax: 585, voc: 51.5, isc: 14.36, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72N(DG)/ FB-590", vmp: 43.45, imp: 13.58, pmax: 590, voc: 51.7, isc: 14.45, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.29 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB595", vmp: 43.61, imp: 13.64, pmax: 595, voc: 51.9, isc: 14.53, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB600", vmp: 43.78, imp: 13.7, pmax: 600, voc: 52.1, isc: 14.61, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB605", vmp: 43.95, imp: 13.77, pmax: 605, voc: 52.3, isc: 14.7, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
-      { manufacturer: "CHINT NEW ENERGY JAPAN", model: "CHSM72M(DG)/FB610", vmp: 44.12, imp: 13.83, pmax: 610, voc: 52.5, isc: 14.78, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.34 },
-      { manufacturer: "JASOLAR", model: "JAM66D46710/LB", vmp: 48.6, imp: 17.4, pmax: 710, voc: 48.6, isc: 18.51, tempCoeffVoc: -0.29, tempCoeffIsc: 0.045, tempCoeffPmax: -0.30 },
-      { manufacturer: "Leapton Energy", model: "LP182*182-M-78-MH-600W", vmp: 45.2, imp: 13.27, pmax: 600, voc: 54.1, isc: 14.08, tempCoeffVoc: -0.28, tempCoeffIsc: 0.36, tempCoeffPmax: -0.35 },
-      { manufacturer: "Leapton Energy", model: "LP182*182-M-78-NB-620W", vmp: 45.76, imp: 13.55, pmax: 620, voc: 55.61, isc: 14.09, tempCoeffVoc: -0.3, tempCoeffIsc: 0.046, tempCoeffPmax: -0.30 },
-      { manufacturer: "LONGi Solar Technology", model: "LR7-72HGD-615M", vmp: 44.22, imp: 13.91, pmax: 615, voc: 52.66, isc: 14.77, tempCoeffVoc: -0.28, tempCoeffIsc: 0.045, tempCoeffPmax: -0.28 },
-      { manufacturer: "LONGi Solar Technology", model: "LR7-72HGD-610M", vmp: 44.11, imp: 13.83, pmax: 610, voc: 52.55, isc: 14.69, tempCoeffVoc: -0.28, tempCoeffIsc: 0.045, tempCoeffPmax: -0.28 },
-      { manufacturer: "LONGi Solar Technology", model: "LR5-72HGD-590M", vmp: 43.44, imp: 13.59, pmax: 590, voc: 51.63, isc: 14.38, tempCoeffVoc: -0.28, tempCoeffIsc: 0.045, tempCoeffPmax: -0.35 },
-      { manufacturer: "LONGi Solar Technology", model: "LR-7-72HYD-660M", vmp: 44.85, imp: 14.72, pmax: 660, voc: 54, isc: 15.41, tempCoeffVoc: -0.26, tempCoeffIsc: "", tempCoeffPmax: -0.28 },
-      { manufacturer: "XSOL", model: "XLN108-460S", vmp: 33.17, imp: 13.87, pmax: 460, voc: 39.7, isc: 14.64, tempCoeffVoc: -0.29, tempCoeffIsc: 0.045, tempCoeffPmax: -0.30 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-580TB-AG", vmp: 43.1, imp: 13.46, pmax: 580, voc: 52.2, isc: 13.93, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-560TB-AG", vmp: 42.3, imp: 13.24, pmax: 560, voc: 51.4, isc: 13.69, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-565TB-AG", vmp: 42.5, imp: 13.3, pmax: 565, voc: 51.6, isc: 13.3, tempCoeffVoc: 0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-575TB-AG", vmp: 42.9, imp: 13.41, pmax: 575, voc: 52, isc: 13.88, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6R-440T", vmp: 32.4, imp: 13.59, pmax: 440, voc: 39.4, isc: 14.01, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-570TB-AG", vmp: 42.7, imp: 13.35, pmax: 570, voc: 51.8, isc: 13.81, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-585T", vmp: 43.3, imp: 13.52, pmax: 585, voc: 52.4, isc: 14, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-585T (AG)", vmp: 43.3, imp: 13.52, pmax: 585, voc: 52.4, isc: 14, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6R-415MS", vmp: 31.4, imp: 13.23, pmax: 415, voc: 37.4, isc: 14.09, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.34 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6.1-72TB-610", vmp: 44.4, imp: 13.74, pmax: 610, voc: 52.2, isc: 14.66, tempCoeffVoc: -0.29, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-585TB-AG", vmp: 43.3, imp: 13.52, pmax: 585, voc: 52.4, isc: 14, tempCoeffVoc: -0.29, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-590TB-AG", vmp: 43.5, imp: 13.57, pmax: 590, voc: 52.6, isc: 14.06, tempCoeffVoc: -0.29, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "カナディアンソーラージャパン", model: "CS6W-595TB-AG", vmp: 43.7, imp: 13.62, pmax: 595, voc: 52.8, isc: 14.12, tempCoeffVoc: -0.29, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 },
-      { manufacturer: "サンテック", model: "STP585S-C72/Nsh+", vmp: 42.79, imp: 13.67, pmax: 585, voc: 51.55, isc: 14.4, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.30 },
-      { manufacturer: "サンテックエナジー", model: "STP555S-C72", vmp: 42.24, imp: 13.14, pmax: 555, voc: 50.07, isc: 14.07, tempCoeffVoc: -0.26, tempCoeffIsc: 0.05, tempCoeffPmax: -0.34 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM580N-72HL4-BDV-J", vmp: 43.88, imp: 13.22, pmax: 580, voc: 52.5, isc: 13.95, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM550N-72HL4-BDV", vmp: 41.58, imp: 13.23, pmax: 550, voc: 50.27, isc: 14.01, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM555N-72HL4-BDV", vmp: 41.77, imp: 13.29, pmax: 555, voc: 50.47, isc: 14.07, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM560N-72HL4-BDV", vmp: 41.95, imp: 13.35, pmax: 560, voc: 50.67, isc: 14.13, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM565N-72HL4-BDV", vmp: 42.14, imp: 13.41, pmax: 565, voc: 50.87, isc: 14.19, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM570N-72HL4-BDV", vmp: 42.29, imp: 13.48, pmax: 570, voc: 51.07, isc: 14.25, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM590N-78HL4-BDV", vmp: 44.91, imp: 13.14, pmax: 590, voc: 54.76, isc: 13.71, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM595N-78HL4-BDV", vmp: 45.08, imp: 13.2, pmax: 595, voc: 54.9, isc: 13.79, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM600N-78HL4-BDV", vmp: 45.25, imp: 13.26, pmax: 600, voc: 55.03, isc: 13.87, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM605N-78HL4-BDV", vmp: 45.42, imp: 13.32, pmax: 605, voc: 55.17, isc: 13.95, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM610N-78HL4-BDV", vmp: 45.6, imp: 13.38, pmax: 610, voc: 55.31, isc: 14.03, tempCoeffVoc: -0.25, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM585N-72HL4-V-J", vmp: 43.48, imp: 13.44, pmax: 585, voc: 52.47, isc: 14.07, tempCoeffVoc: -0.24, tempCoeffIsc: 0.046, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM625N-78HL4-BDV-J", vmp: 47.54, imp: 13.15, pmax: 625, voc: 56.95, isc: 13.8, tempCoeffVoc: -0.25, tempCoeffIsc: 0.045, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM585N-72HL4-BDV-J", vmp: 44.02, imp: 13.29, pmax: 585, voc: 52.7, isc: 14.01, tempCoeffVoc: -0.25, tempCoeffIsc: 0.045, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM590N-72HL4-BDV-J", vmp: 44.17, imp: 13.36, pmax: 590, voc: 52.9, isc: 14.07, tempCoeffVoc: -0.29, tempCoeffIsc: 0.8, tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM635N-78HL4-BDV-J", vmp: 47.86, imp: 13.27, pmax: 635, voc: 57.21, isc: 13.92, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
-      { manufacturer: "ジンコ・ソーラージャパン", model: "JKM720N-66HL5-BDV", vmp: 40.89, imp: 17.61, pmax: 720, voc: 49.04, isc: 18.67, tempCoeffVoc: -0.29, tempCoeffIsc: "", tempCoeffPmax: -0.29 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-590NEG19RC.20", vmp: 39.7, imp: 14.86, pmax: 590, voc: 47.8, isc: 15.72, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-595NEG19RC.20", vmp: 40, imp: 14.89, pmax: 595, voc: 48.1, isc: 15.76, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-600NEG19RC.20", vmp: 40.3, imp: 14.91, pmax: 600, voc: 48.4, isc: 15.8, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-605NEG19RC.20", vmp: 40.5, imp: 14.94, pmax: 605, voc: 48.7, isc: 15.73, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-610NEG19RC.20", vmp: 40.8, imp: 14.96, pmax: 610, voc: 49, isc: 15.86, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-615NEG19RC.20", vmp: 41.1, imp: 14.98, pmax: 615, voc: 49.3, isc: 15.89, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-620NEG19RC.20", vmp: 41.4, imp: 14.99, pmax: 620, voc: 49.6, isc: 15.91, tempCoeffVoc: -0.24, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "トリナソーラージャパン", model: "TSM-700NEG21C.20", vmp: 40.5, imp: 17.29, pmax: 700, voc: 48.6, isc: 18.32, tempCoeffVoc: -0.29, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 },
-      { manufacturer: "ネクストエナジー", model: "NER156M590B-MDD", vmp: 44.8, imp: 13.17, pmax: 590, voc: 53.3, isc: 13.93, tempCoeffVoc: -0.275, tempCoeffIsc: 0.045, tempCoeffPmax: -0.34 },
-      { manufacturer: "ネクストエナジー", model: "NER108M435E-ND", vmp: 32.99, imp: 13.18, pmax: 435, voc: 39.26, isc: 13.97, tempCoeffVoc: -0.25, tempCoeffIsc: 0.043, tempCoeffPmax: -0.30 },
-      { manufacturer: "JA Solar", model: "JAM66D46-720", vmp: 41.19, imp: 17.48, pmax: 720, voc: 49, isc: 18.59, tempCoeffVoc: -0.25, tempCoeffIsc: 0.04, tempCoeffPmax: -0.30 }
-    ];
-
-    // ==========================================
-    // Data Source (Simulating src/data/pcsPresets.json)
-    // ==========================================
-    const PCS_PRESETS = [
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-111KTL-NHM0",
-        ratedPower: 111100,
-        totalCircuits: 20,
-        mpptCount: 10,
-        ratedInputVoltage: 670,
-        startupVoltage: 200,
-        maxInputVoltage: 1100,
-        mpptMinVoltage: 200,
-        mpptMaxVoltage: 1000,
-        maxInputCurrentPerCircuit: 26,
-        maxIscPerCircuit: 40,
-        maxIscTotal: 800,
-        efficiency: 98.8
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-63KTL-JPM0",
-        ratedPower: 62500,
-        totalCircuits: 12,
-        mpptCount: 6,
-        ratedInputVoltage: 670,
-        startupVoltage: 200,
-        maxInputVoltage: 1100,
-        mpptMinVoltage: 200,
-        mpptMaxVoltage: 1000,
-        maxInputCurrentPerCircuit: 22,
-        maxIscPerCircuit: 30,
-        maxIscTotal: 360,
-        efficiency: 98.9
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-50KTL-JPM0",
-        ratedPower: 50000,
-        totalCircuits: 12,
-        mpptCount: 6,
-        ratedInputVoltage: 670,
-        startupVoltage: 200,
-        maxInputVoltage: 1100,
-        mpptMinVoltage: 200,
-        mpptMaxVoltage: 1000,
-        maxInputCurrentPerCircuit: 22,
-        maxIscPerCircuit: 30,
-        maxIscTotal: 360,
-        efficiency: 98.9
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-33KTL-NH",
-        ratedPower: 33000,
-        totalCircuits: 8,
-        mpptCount: 4,
-        ratedInputVoltage: 650,
-        startupVoltage: 200,
-        maxInputVoltage: 1100,
-        mpptMinVoltage: 200,
-        mpptMaxVoltage: 1000,
-        maxInputCurrentPerCircuit: 26,
-        maxIscPerCircuit: 40,
-        maxIscTotal: 320,
-        efficiency: 98.8
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-40KTL-NH",
-        ratedPower: 40000,
-        totalCircuits: 8,
-        mpptCount: 4,
-        ratedInputVoltage: 650,
-        startupVoltage: 200,
-        maxInputVoltage: 1100,
-        mpptMinVoltage: 200,
-        mpptMaxVoltage: 1000,
-        maxInputCurrentPerCircuit: 26,
-        maxIscPerCircuit: 40,
-        maxIscTotal: 320,
-        efficiency: 98.8
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-4.95KTL-NHL2",
-        ratedPower: 4950,
-        totalCircuits: 4,
-        mpptCount: 2,
-        ratedInputVoltage: 340,
-        startupVoltage: 90,
-        maxInputVoltage: 600,
-        mpptMinVoltage: 90,
-        mpptMaxVoltage: 560,
-        maxInputCurrentPerCircuit: 16,
-        maxIscPerCircuit: 30,
-        maxIscTotal: 120,
-        efficiency: 97.5
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-4.95KTL-JPL1",
-        ratedPower: 4950,
-        totalCircuits: 4,
-        mpptCount: 2,
-        ratedInputVoltage: 320,
-        startupVoltage: 90,
-        maxInputVoltage: 600,
-        mpptMinVoltage: 90,
-        mpptMaxVoltage: 560,
-        maxInputCurrentPerCircuit: 16,
-        maxIscPerCircuit: 25,
-        maxIscTotal: 100,
-        efficiency: 97.0
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-50KTL-NHM3",
-        ratedPower: 50000,
-        totalCircuits: 8,
-        mpptCount: 4,
-        ratedInputVoltage: 650,
-        startupVoltage: 200,
-        maxInputVoltage: 1100,
-        mpptMinVoltage: 200,
-        mpptMaxVoltage: 1000,
-        maxInputCurrentPerCircuit: 30,
-        maxIscPerCircuit: 40,
-        maxIscTotal: 320,
-        efficiency: 98.5
-      },
-      {
-        manufacturer: "ファーウェイ",
-        model: "SUN2000-125KTL-JPH0",
-        ratedPower: 125000,
-        totalCircuits: 18,
-        mpptCount: 9,
-        ratedInputVoltage: 900,
-        startupVoltage: 550,
-        maxInputVoltage: 1500,
-        mpptMinVoltage: 500,
-        mpptMaxVoltage: 1500,
-        maxInputCurrentPerCircuit: 30,
-        maxIscPerCircuit: 50,
-        maxIscTotal: 900,
-        efficiency: 98.8
+    class ApiError extends Error {
+      constructor(message, status, body) { super(message); this.status = status; this.body = body; }
+    }
+    async function apiRequest(path, { method = 'GET', body } = {}) {
+      const response = await fetch(`api/${path}`, {
+        method,
+        headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: 'same-origin'
+      });
+      if (response.status === 401) {
+        // ポータルのログインが切れた。ログインのあと、この画面へ戻す。
+        window.location.href = `/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        throw new ApiError('ログインが必要です。', 401, null);
       }
-    ];
+      let data = null;
+      try { data = await response.json(); } catch (e) { data = null; }
+      if (!response.ok) throw new ApiError((data && data.error) || `通信に失敗しました（${response.status}）`, response.status, data);
+      return data;
+    }
+    const PANEL_SPEC_KEYS = ['manufacturer', 'model', 'pmax', 'voc', 'vmp', 'isc', 'imp', 'tempCoeffVoc', 'tempCoeffIsc', 'tempCoeffPmax'];
+    const PCS_SPEC_KEYS = ['manufacturer', 'model', 'ratedPower', 'efficiency', 'totalCircuits', 'mpptCount', 'ratedInputVoltage', 'startupVoltage', 'maxInputVoltage', 'mpptMinVoltage', 'mpptMaxVoltage', 'maxInputCurrentPerCircuit', 'maxIscPerCircuit', 'maxIscTotal'];
+    // 一覧の項目から、計算に使う仕様値だけを取り出す（空の値は ''）。
+    const pickSpec = (item, keys) => Object.fromEntries(keys.map(k => [k, item[k] === null || item[k] === undefined ? '' : item[k]]));
+    const SOURCE_LABELS = { builtin: '旧版の内蔵データ', user: '利用者の入力', ai: 'AIの調査' };
 
     // ==========================================
     // Logic: stringDesign.ts
@@ -825,16 +636,39 @@
       </div>
     );
 
+    // --- 仕様書との照合の状態（パネル・PCS 共通） ---
+    const SpecStatus = ({ item, editing, onVerify, onEdit, onCancelEdit }) => {
+      if (!item) return null;
+      const verified = item.status === 'verified';
+      return (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className={`inline-flex items-center gap-1 font-bold ${verified ? 'text-emerald-700' : 'text-amber-700'}`}>
+            <i className={`fa-solid ${verified ? 'fa-circle-check' : 'fa-triangle-exclamation'}`}></i>
+            {verified
+              ? `仕様書と照合済み（${item.verifiedBy}・${String(item.verifiedAt || '').slice(0, 10)}）`
+              : `仕様書と未照合（${SOURCE_LABELS[item.source] || item.source}）`}
+          </span>
+          {(item.sourceUrls || []).map((url, i) => (
+            <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline">出典{i + 1}</a>
+          ))}
+          {!editing && !verified && onVerify && (
+            <button onClick={onVerify} className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold">仕様書と照合済みにする</button>
+          )}
+          {!editing && onEdit && (
+            <button onClick={onEdit} className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold">値を直す</button>
+          )}
+          {editing && onCancelEdit && (
+            <button onClick={onCancelEdit} className="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold">直すのをやめる</button>
+          )}
+        </div>
+      );
+    };
+
     // --- Panel Form ---
-    const PanelForm = ({ panel, onChange, onPresetSelect, presets, onSaveCustom }) => {
-      const isCustom = !DEFAULT_PANEL_PRESETS.some(p => p.model === panel.model);
-      // Use the passed presets prop for checking if it's in the list
-      // But for "isEditable" check, we want to allow editing if it's NOT in the DEFAULT presets 
-      // OR if it's in the custom ones? Usually once saved as preset, we treat it as read-only preset to avoid confusion.
-      // But let's allow editing if the user explicitly selected "CUSTOM" which clears the model name.
-      // If a model name is present and it matches ANY preset (default or custom), we disable fields.
-      
-      const isEditable = panel.model === '' || !presets.some(p => p.model === panel.model);
+    const PanelForm = ({ panel, onChange, onPresetSelect, presets, onSaveCustom, editing, onVerify, onEdit, onCancelEdit }) => {
+      // 一覧から選んだ型式は、「値を直す」を押したときだけ入力できる。
+      const selected = panel.presetId ? presets.find(p => p.id === panel.presetId) : null;
+      const isEditable = !selected || editing;
 
       return (
       <section className="bg-white rounded-xl p-6 shadow-sm border border-slate-200">
@@ -849,8 +683,9 @@
           <div className="flex gap-2">
             <select 
                 className="w-full p-2 rounded border border-slate-300 text-sm"
-                value={isEditable ? "CUSTOM" : panel.model}
+                value={selected ? selected.model : "CUSTOM"}
                 onChange={(e) => onPresetSelect(e.target.value)}
+                disabled={editing}
             >
                 <option value="" disabled>型式を選択してください</option>
                 {presets.map(p => (
@@ -859,6 +694,7 @@
                 <option value="CUSTOM">カスタム (手動入力)</option>
             </select>
           </div>
+          <SpecStatus item={selected} editing={editing} onVerify={onVerify} onEdit={onEdit} onCancelEdit={onCancelEdit} />
           <p className="text-xs text-red-500 mt-2 font-bold">
             ※ パネルの仕様は必ず仕様書を確認して数値が間違っていないか確認してください
           </p>
@@ -898,10 +734,10 @@
                 <button 
                     onClick={onSaveCustom}
                     className="h-[42px] w-full bg-indigo-50 text-indigo-600 border border-indigo-200 rounded-lg font-bold text-xs hover:bg-indigo-100 transition-colors flex items-center justify-center gap-1"
-                    title="入力した内容をブラウザに保存します"
+                    title={editing ? '直した値を保存します（仕様書と未照合に戻ります）' : '入力した内容を社内で共有する一覧に登録します'}
                 >
                     <i className="fa-solid fa-save"></i>
-                    プリセット保存
+                    {editing ? '変更を保存' : 'プリセット保存'}
                 </button>
             </div>
           )}
@@ -927,14 +763,16 @@
     };
 
     // --- PCS List Form (Updated) ---
-    const PcsListForm = ({ pcsList, onAdd, onBulkAdd, onRemove, onChange, onPresetSelect, presets = PCS_PRESETS, onSaveCustom }) => {
+    const PcsListForm = ({ pcsList, onAdd, onBulkAdd, onRemove, onChange, onPresetSelect, presets = [], onSaveCustom, editingPcsId, onVerify, onEdit, onCancelEdit }) => {
       const [bulkCount, setBulkCount] = useState(1);
 
       return (
       <section className="space-y-4">
         {pcsList.map((pcs, index) => {
-           // Check if current model matches a preset (default or custom saved)
-           const isCustom = !presets.some(p => p.model === pcs.model);
+           // 一覧から選んだ型式は、「値を直す」を押したときだけ入力できる。
+           const selected = pcs.presetId ? presets.find(p => p.id === pcs.presetId) : null;
+           const editing = editingPcsId === pcs.id;
+           const isCustom = !selected || editing;
            
            return (
           <div key={pcs.id} className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative group">
@@ -956,8 +794,9 @@
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">PCSモデル選択</label>
               <select 
                 className="w-full p-2 rounded border border-slate-300 text-sm"
-                value={isCustom ? "CUSTOM" : pcs.model}
+                value={selected ? selected.model : "CUSTOM"}
                 onChange={(e) => onPresetSelect(pcs.id, e.target.value)}
+                disabled={editing}
               >
                 <option value="" disabled>モデルを選択してください</option>
                 {presets.map(p => (
@@ -965,6 +804,13 @@
                 ))}
                 <option value="CUSTOM">カスタム (手動入力)</option>
               </select>
+              <SpecStatus
+                item={selected}
+                editing={editing}
+                onVerify={onVerify ? () => onVerify(pcs.id) : undefined}
+                onEdit={onEdit ? () => onEdit(pcs.id) : undefined}
+                onCancelEdit={onCancelEdit ? () => onCancelEdit(pcs.id) : undefined}
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
@@ -991,10 +837,10 @@
                   <button
                     onClick={() => onSaveCustom(pcs.id)}
                     className="h-[42px] w-full bg-indigo-50 text-indigo-600 border border-indigo-200 rounded-lg font-bold text-xs hover:bg-indigo-100 transition-colors flex items-center justify-center gap-1"
-                    title="入力した内容をブラウザに保存します"
+                    title={editing ? '直した値を保存します（仕様書と未照合に戻ります）' : '入力した内容を社内で共有する一覧に登録します'}
                   >
                     <i className="fa-solid fa-save"></i>
-                    プリセット保存
+                    {editing ? '変更を保存' : 'プリセット保存'}
                   </button>
                 </div>
               )}
@@ -2021,10 +1867,10 @@
     // ==========================================
     
     const INITIAL_PANEL = {
-      manufacturer: '', model: '', voc: '', vmp: '', isc: '', imp: '', pmax: '', tempCoeffVoc: '', tempCoeffIsc: '', tempCoeffPmax: '', moduleCount: ''
+      manufacturer: '', model: '', voc: '', vmp: '', isc: '', imp: '', pmax: '', tempCoeffVoc: '', tempCoeffIsc: '', tempCoeffPmax: '', moduleCount: '', presetId: null
     };
     const INITIAL_PCS = {
-      id: 'PCS1', manufacturer: '', model: '', ratedPower: '', totalCircuits: '', mpptCount: '', ratedInputVoltage: '', startupVoltage: '', mpptMinVoltage: '', mpptMaxVoltage: '', maxInputVoltage: '', maxInputCurrentPerCircuit: '', maxIscPerCircuit: '', maxIscTotal: '', efficiency: '',
+      id: 'PCS1', presetId: null, manufacturer: '', model: '', ratedPower: '', totalCircuits: '', mpptCount: '', ratedInputVoltage: '', startupVoltage: '', mpptMinVoltage: '', mpptMaxVoltage: '', maxInputVoltage: '', maxInputCurrentPerCircuit: '', maxIscPerCircuit: '', maxIscTotal: '', efficiency: '',
       manualCircuitEnabled: false, manualSeriesModules: '', manualParallelCount: ''
     };
     const INITIAL_CONDITION = {
@@ -2036,7 +1882,13 @@
       const rightPanelRef = useRef(null);
       const [projectName, setProjectName] = useState('');
       const [panelPresets, setPanelPresets] = useState([]);
-      const [pcsPresets, setPcsPresets] = useState(PCS_PRESETS);
+      const [pcsPresets, setPcsPresets] = useState([]);
+      // パネル・PCS 一覧の読み込み状態と、ログイン中の利用者（ポータルの社員ID）
+      const [presetsLoad, setPresetsLoad] = useState({ status: 'loading', error: '' });
+      const [me, setMe] = useState({ userId: '', isAdmin: false });
+      // 一覧の値を直している最中か（パネルは true/false、PCS は PCS の id）
+      const [editingPanel, setEditingPanel] = useState(false);
+      const [editingPcsId, setEditingPcsId] = useState(null);
       const [panel, setPanel] = useState(INITIAL_PANEL);
       
       const [spotCondition, setSpotCondition] = useState({
@@ -2044,22 +1896,32 @@
           simulationIrradiance: 1000 // Default irradiance
       });
 
-      // Initialize presets from default + localStorage
-      useEffect(() => {
-        const stored = localStorage.getItem('customPanelPresets');
-        const customs = stored ? JSON.parse(stored) : [];
-        setPanelPresets([...DEFAULT_PANEL_PRESETS, ...customs]);
-
+      // パネル・PCS の一覧をサーバーから読む（社内で共有）。
+      const loadPresets = useCallback(async () => {
         try {
-          const storedPcs = localStorage.getItem('customPcsPresets');
-          const pcsCustoms = storedPcs ? JSON.parse(storedPcs) : [];
-          setPcsPresets([...PCS_PRESETS, ...pcsCustoms]);
+          const data = await apiRequest('presets');
+          setPanelPresets(data.panels || []);
+          setPcsPresets(data.pcs || []);
+          setPresetsLoad({ status: 'ready', error: '' });
+          return data;
         } catch (e) {
-          setPcsPresets(PCS_PRESETS);
+          setPresetsLoad({ status: 'error', error: e.message });
+          return null;
         }
       }, []);
 
-      const handleSaveCustomPanel = useCallback(() => {
+      useEffect(() => {
+        loadPresets();
+        apiRequest('me').then(setMe).catch(() => {});
+      }, [loadPresets]);
+
+      // 保存・照合の失敗をまとめて知らせる。ほかの人が先に変えていたら、一覧を読み直す。
+      const reportApiError = useCallback((e, action) => {
+        if (e && e.status === 409) loadPresets();
+        alert(`${action}できませんでした。\n${e && e.message ? e.message : e}`);
+      }, [loadPresets]);
+
+      const handleSaveCustomPanel = useCallback(async () => {
         if (!panel.manufacturer || !panel.model) {
           alert('保存するにはメーカーと型式を入力してください');
           return;
@@ -2069,32 +1931,38 @@
           alert(`保存できません。\n${safetyErrors.join('\n')}`);
           return;
         }
-        const newPreset = {
-          manufacturer: panel.manufacturer,
-          model: panel.model,
-          pmax: Number(panel.pmax),
-          voc: Number(panel.voc),
-          vmp: Number(panel.vmp),
-          isc: Number(panel.isc),
-          imp: Number(panel.imp),
-          tempCoeffVoc: Number(panel.tempCoeffVoc),
-          tempCoeffIsc: Number(panel.tempCoeffIsc),
-          tempCoeffPmax: Number(panel.tempCoeffPmax)
-        };
-        
-        // Save to localStorage
-        const stored = localStorage.getItem('customPanelPresets');
-        const customs = stored ? JSON.parse(stored) : [];
-        // Remove duplicate if exists
-        const filtered = customs.filter(p => p.model !== newPreset.model);
-        const updatedCustoms = [...filtered, newPreset];
-        
-        localStorage.setItem('customPanelPresets', JSON.stringify(updatedCustoms));
-        
-        // Update State
-        setPanelPresets([...DEFAULT_PANEL_PRESETS, ...updatedCustoms]);
-        alert(`カスタムパネル「${newPreset.model}」をブラウザに保存しました`);
-      }, [panel]);
+        const spec = pickSpec(panel, PANEL_SPEC_KEYS);
+        const selected = panel.presetId ? panelPresets.find(p => p.id === panel.presetId) : null;
+        try {
+          const result = editingPanel && selected
+            ? await apiRequest(`panels/${encodeURIComponent(selected.id)}`, { method: 'PUT', body: { ...spec, version: selected.version } })
+            : await apiRequest('panels', { method: 'POST', body: spec });
+          await loadPresets();
+          setEditingPanel(false);
+          setPanel(prev => ({ ...prev, ...pickSpec(result.item, PANEL_SPEC_KEYS), presetId: result.item.id }));
+          alert(`パネル「${result.item.model}」を${editingPanel ? '更新' : '登録'}しました（仕様書と未照合）。\n仕様書と照らし合わせたら「仕様書と照合済みにする」を押してください。`);
+        } catch (e) {
+          reportApiError(e, '保存');
+        }
+      }, [panel, panelPresets, editingPanel, loadPresets, reportApiError]);
+
+      const handleVerifyPanel = useCallback(async () => {
+        const selected = panel.presetId ? panelPresets.find(p => p.id === panel.presetId) : null;
+        if (!selected) return;
+        if (!confirm(`パネル「${selected.model}」の全ての値を、メーカーの仕様書（データシート）と照らし合わせましたか？\n照合済みにすると、あなたの社員IDと日時が記録されます。`)) return;
+        try {
+          await apiRequest(`panels/${encodeURIComponent(selected.id)}/verify`, { method: 'POST', body: { version: selected.version } });
+          await loadPresets();
+        } catch (e) {
+          reportApiError(e, '照合済みに');
+        }
+      }, [panel.presetId, panelPresets, loadPresets, reportApiError]);
+
+      const handleCancelEditPanel = useCallback(() => {
+        const selected = panel.presetId ? panelPresets.find(p => p.id === panel.presetId) : null;
+        setEditingPanel(false);
+        if (selected) setPanel(prev => ({ ...prev, ...pickSpec(selected, PANEL_SPEC_KEYS) }));
+      }, [panel.presetId, panelPresets]);
 
       const [pcsList, setPcsList] = useState([INITIAL_PCS]);
       const [condition, setCondition] = useState(INITIAL_CONDITION);
@@ -2110,19 +1978,17 @@
       const handlePanelChange = useCallback((field, value) => setPanel(prev => ({ ...prev, [field]: value })), []);
       
       const handlePanelPresetSelect = useCallback((modelName) => {
+        setEditingPanel(false);
         if (modelName === 'CUSTOM') {
             setPanel(prev => ({
                 ...prev,
-                manufacturer: '', model: '', voc: '', vmp: '', isc: '', imp: '', pmax: '', tempCoeffVoc: '', tempCoeffIsc: '', tempCoeffPmax: ''
+                manufacturer: '', model: '', voc: '', vmp: '', isc: '', imp: '', pmax: '', tempCoeffVoc: '', tempCoeffIsc: '', tempCoeffPmax: '', presetId: null
                 // keep moduleCount
             }));
         } else {
-            // Search in panelPresets state instead of constant
             const preset = panelPresets.find(p => p.model === modelName);
             if (preset) {
-                // If preset doesn't have tempCoeffPmax, use default
-                const pmaxCoeff = preset.tempCoeffPmax !== undefined ? preset.tempCoeffPmax : -0.35;
-                setPanel(prev => ({ ...prev, ...preset, tempCoeffPmax: pmaxCoeff }));
+                setPanel(prev => ({ ...prev, ...pickSpec(preset, PANEL_SPEC_KEYS), presetId: preset.id }));
             }
         }
       }, [panelPresets]);
@@ -2221,159 +2087,134 @@
                 maxInputVoltage: '',
                 maxInputCurrentPerCircuit: '',
                 maxIscPerCircuit: '',
-                maxIscTotal: ''
+                maxIscTotal: '',
+                presetId: null
             } : pcs));
         } else {
             const preset = pcsPresets.find(p => p.model === modelName);
             if (preset) {
-                setPcsList(prev => prev.map(pcs => pcs.id === id ? { ...pcs, ...preset } : pcs));
+                setPcsList(prev => prev.map(pcs => pcs.id === id ? { ...pcs, ...pickSpec(preset, PCS_SPEC_KEYS), presetId: preset.id } : pcs));
             }
         }
-      }, [pcsPresets]);
+        if (editingPcsId === id) setEditingPcsId(null);
+      }, [pcsPresets, editingPcsId]);
 
-      // カスタム入力したPCSをブラウザにプリセット保存する
-      const handleSaveCustomPcs = useCallback((id) => {
+      // カスタム入力したPCSを社内で共有する一覧に登録する（「値を直す」のときは更新）
+      const handleSaveCustomPcs = useCallback(async (id) => {
         const pcs = pcsList.find(p => p.id === id);
         if (!pcs) return;
         if (!pcs.manufacturer || !pcs.model) {
           alert('保存するにはメーカーと型式を入力してください');
           return;
         }
-        const num = (v) => (v === '' || v === null || v === undefined ? v : Number(v));
-        const newPreset = {
-          manufacturer: pcs.manufacturer,
-          model: pcs.model,
-          ratedPower: num(pcs.ratedPower),
-          totalCircuits: num(pcs.totalCircuits),
-          mpptCount: num(pcs.mpptCount),
-          ratedInputVoltage: num(pcs.ratedInputVoltage),
-          startupVoltage: num(pcs.startupVoltage),
-          maxInputVoltage: num(pcs.maxInputVoltage),
-          mpptMinVoltage: num(pcs.mpptMinVoltage),
-          mpptMaxVoltage: num(pcs.mpptMaxVoltage),
-          maxInputCurrentPerCircuit: num(pcs.maxInputCurrentPerCircuit),
-          maxIscPerCircuit: num(pcs.maxIscPerCircuit),
-          maxIscTotal: num(pcs.maxIscTotal),
-          efficiency: num(pcs.efficiency)
-        };
-
-        let customs = [];
+        const spec = pickSpec(pcs, PCS_SPEC_KEYS);
+        const selected = pcs.presetId ? pcsPresets.find(p => p.id === pcs.presetId) : null;
+        const editing = editingPcsId === id && selected;
         try {
-          const stored = localStorage.getItem('customPcsPresets');
-          customs = stored ? JSON.parse(stored) : [];
-        } catch (e) { customs = []; }
-
-        // 同一型式は上書き。既定プリセットと同名の場合は保存不可。
-        if (PCS_PRESETS.some(p => p.model === newPreset.model)) {
-          alert(`「${newPreset.model}」は既定プリセットと同じ型式名です。別の型式名にしてください`);
-          return;
+          const result = editing
+            ? await apiRequest(`pcs/${encodeURIComponent(selected.id)}`, { method: 'PUT', body: { ...spec, version: selected.version } })
+            : await apiRequest('pcs', { method: 'POST', body: spec });
+          await loadPresets();
+          setEditingPcsId(null);
+          // 同じ型式を選んでいる PCS には、直した値をそろえて入れる。
+          setPcsList(prev => prev.map(item => (item.id === id || (item.presetId && item.presetId === result.item.id))
+            ? { ...item, ...pickSpec(result.item, PCS_SPEC_KEYS), presetId: result.item.id } : item));
+          alert(`PCS「${result.item.model}」を${editing ? '更新' : '登録'}しました（仕様書と未照合）。\n仕様書と照らし合わせたら「仕様書と照合済みにする」を押してください。`);
+        } catch (e) {
+          reportApiError(e, '保存');
         }
-        const filtered = customs.filter(p => p.model !== newPreset.model);
-        const updatedCustoms = [...filtered, newPreset];
+      }, [pcsList, pcsPresets, editingPcsId, loadPresets, reportApiError]);
 
-        localStorage.setItem('customPcsPresets', JSON.stringify(updatedCustoms));
-        setPcsPresets([...PCS_PRESETS, ...updatedCustoms]);
-        alert(`カスタムPCS「${newPreset.model}」をブラウザに保存しました`);
-      }, [pcsList]);
+      const handleVerifyPcs = useCallback(async (id) => {
+        const pcs = pcsList.find(p => p.id === id);
+        const selected = pcs && pcs.presetId ? pcsPresets.find(p => p.id === pcs.presetId) : null;
+        if (!selected) return;
+        if (!confirm(`PCS「${selected.model}」の全ての値を、メーカーの仕様書（データシート）と照らし合わせましたか？\n照合済みにすると、あなたの社員IDと日時が記録されます。`)) return;
+        try {
+          await apiRequest(`pcs/${encodeURIComponent(selected.id)}/verify`, { method: 'POST', body: { version: selected.version } });
+          await loadPresets();
+        } catch (e) {
+          reportApiError(e, '照合済みに');
+        }
+      }, [pcsList, pcsPresets, loadPresets, reportApiError]);
 
-      // --- カスタム項目(パネル/PCS)の書き出し・取り込み ---
-      // ブラウザに保存したカスタムのパネル/PCSプリセットを JSON で入出力する。
-      // 割付・計算ロジックには一切手を加えない（プリセットの永続化データのみを扱う）。
+      const handleCancelEditPcs = useCallback((id) => {
+        const pcs = pcsList.find(p => p.id === id);
+        const selected = pcs && pcs.presetId ? pcsPresets.find(p => p.id === pcs.presetId) : null;
+        setEditingPcsId(null);
+        if (selected) setPcsList(prev => prev.map(item => item.id === id ? { ...item, ...pickSpec(selected, PCS_SPEC_KEYS) } : item));
+      }, [pcsList, pcsPresets]);
+
+      // --- 登録項目（パネル/PCS）の書き出し・取り込み ---
+      // 一覧は社内で共有（D1）。旧版（ブラウザ保存）で書き出した JSON は「取り込み」で登録できる。
+      // 割付・計算ロジックには一切手を加えない。
       const importPresetInputRef = useRef(null);
 
-      const readCustomPresets = (key) => {
-        try {
-          const stored = localStorage.getItem(key);
-          return stored ? JSON.parse(stored) : [];
-        } catch (e) { return []; }
-      };
-
       const handleExportCustomPresets = useCallback(() => {
-        const panelCustoms = readCustomPresets('customPanelPresets');
-        const pcsCustoms = readCustomPresets('customPcsPresets');
-        if (panelCustoms.length === 0 && pcsCustoms.length === 0) {
-          alert('書き出せるカスタム項目がありません。先にパネルやPCSの「プリセット保存」で保存してください。');
+        if (panelPresets.length === 0 && pcsPresets.length === 0) {
+          alert('書き出せる項目がありません。');
           return;
         }
+        const withMeta = (item, keys) => ({
+          ...pickSpec(item, keys), status: item.status, source: item.source, sourceUrls: item.sourceUrls,
+          note: item.note, verifiedBy: item.verifiedBy, verifiedAt: item.verifiedAt, updatedBy: item.updatedBy, updatedAt: item.updatedAt
+        });
         const payload = {
           version: 1,
           exportedAt: new Date().toISOString(),
-          panelPresets: panelCustoms,
-          pcsPresets: pcsCustoms
+          panelPresets: panelPresets.map(item => withMeta(item, PANEL_SPEC_KEYS)),
+          pcsPresets: pcsPresets.map(item => withMeta(item, PCS_SPEC_KEYS))
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `solar-custom-presets-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `solar-presets-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-      }, []);
+      }, [panelPresets, pcsPresets]);
 
       const handleImportCustomPresets = useCallback((file) => {
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (e) => {
+        reader.onload = async (e) => {
+          let parsed;
           try {
-            const parsed = JSON.parse(e.target.result);
-            const panelSrc = Array.isArray(parsed.panelPresets) ? parsed.panelPresets
-              : Array.isArray(parsed.panels) ? parsed.panels : [];
-            const pcsSrc = Array.isArray(parsed.pcsPresets) ? parsed.pcsPresets
-              : Array.isArray(parsed.pcs) ? parsed.pcs : [];
-
-            const defaultPanelModels = new Set(DEFAULT_PANEL_PRESETS.map(p => p.model));
-            const defaultPcsModels = new Set(PCS_PRESETS.map(p => p.model));
-            const warnings = [];
-
-            let panelCustoms = readCustomPresets('customPanelPresets');
-            let addedPanel = 0;
-            panelSrc.forEach((item) => {
-              if (!item || !item.model || !item.manufacturer) { warnings.push('必須項目が不足したパネルをスキップしました'); return; }
-              if (defaultPanelModels.has(item.model)) { warnings.push(`パネル「${item.model}」は既定項目と重複のためスキップ`); return; }
-              if (validatePanelSafety(item).length > 0) { warnings.push(`パネル「${item.model}」はVoc温度係数などの値が不正なためスキップ（仕様書で確認してください）`); return; }
-              panelCustoms = panelCustoms.filter(p => p.model !== item.model);
-              panelCustoms.push(item);
-              addedPanel += 1;
-            });
-
-            let pcsCustoms = readCustomPresets('customPcsPresets');
-            let addedPcs = 0;
-            pcsSrc.forEach((item) => {
-              if (!item || !item.model || !item.manufacturer) { warnings.push('必須項目が不足したPCSをスキップしました'); return; }
-              if (defaultPcsModels.has(item.model)) { warnings.push(`PCS「${item.model}」は既定項目と重複のためスキップ`); return; }
-              pcsCustoms = pcsCustoms.filter(p => p.model !== item.model);
-              pcsCustoms.push(item);
-              addedPcs += 1;
-            });
-
-            localStorage.setItem('customPanelPresets', JSON.stringify(panelCustoms));
-            localStorage.setItem('customPcsPresets', JSON.stringify(pcsCustoms));
-            setPanelPresets([...DEFAULT_PANEL_PRESETS, ...panelCustoms]);
-            setPcsPresets([...PCS_PRESETS, ...pcsCustoms]);
-
-            let msg = `取り込み完了: パネル ${addedPanel}件 / PCS ${addedPcs}件`;
-            if (warnings.length > 0) msg += `\n${warnings.join('\n')}`;
-            alert(msg);
+            parsed = JSON.parse(e.target.result);
           } catch (err) {
             alert('JSONの読み込みに失敗しました。ファイル形式をご確認ください。');
+            return;
+          }
+          try {
+            const result = await apiRequest('import', { method: 'POST', body: parsed });
+            await loadPresets();
+            let msg = `取り込み完了: パネル ${result.added.panel}件 / PCS ${result.added.pcs}件（仕様書と未照合で登録）`;
+            if (result.skipped.length > 0) {
+              msg += `\n取り込まなかった項目 ${result.skipped.length}件:\n` + result.skipped.slice(0, 20)
+                .map(item => `・${item.kind === 'panel' ? 'パネル' : 'PCS'}「${item.model}」: ${item.reason}`).join('\n');
+              if (result.skipped.length > 20) msg += `\n…ほか ${result.skipped.length - 20}件`;
+            }
+            alert(msg);
+          } catch (err) {
+            reportApiError(err, '取り込み');
           }
         };
         reader.readAsText(file);
-      }, []);
+      }, [loadPresets, reportApiError]);
 
-      const handleDeleteCustomPanel = useCallback((model) => {
-        const next = readCustomPresets('customPanelPresets').filter(p => p.model !== model);
-        localStorage.setItem('customPanelPresets', JSON.stringify(next));
-        setPanelPresets([...DEFAULT_PANEL_PRESETS, ...next]);
-      }, []);
-
-      const handleDeleteCustomPcs = useCallback((model) => {
-        const next = readCustomPresets('customPcsPresets').filter(p => p.model !== model);
-        localStorage.setItem('customPcsPresets', JSON.stringify(next));
-        setPcsPresets([...PCS_PRESETS, ...next]);
-      }, []);
+      const deletePreset = useCallback(async (kind, item) => {
+        if (!confirm(`${kind === 'panels' ? 'パネル' : 'PCS'}「${item.model}」を社内の一覧から削除しますか？\n（変更の記録は残ります）`)) return;
+        try {
+          await apiRequest(`${kind}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+          await loadPresets();
+        } catch (e) {
+          reportApiError(e, '削除');
+        }
+      }, [loadPresets, reportApiError]);
+      const handleDeleteCustomPanel = useCallback((item) => deletePreset('panels', item), [deletePreset]);
+      const handleDeleteCustomPcs = useCallback((item) => deletePreset('pcs', item), [deletePreset]);
 
       const handleCalculate = () => {
         setIsCalculating(true);
@@ -2666,10 +2507,9 @@
       }, [condition, finalResult, panel, pcsList, result, spotCondition, buildAssignmentsFromAiSuggestion]);
 
       // 保存済み（カスタム）項目の一覧。既定プリセットを除いたものを表示・削除対象とする。
-      const defaultPanelModelSet = new Set(DEFAULT_PANEL_PRESETS.map(p => p.model));
-      const customPanelList = panelPresets.filter(p => !defaultPanelModelSet.has(p.model));
-      const defaultPcsModelSet = new Set(PCS_PRESETS.map(p => p.model));
-      const customPcsList = pcsPresets.filter(p => !defaultPcsModelSet.has(p.model));
+      // 旧版の内蔵データ以外（利用者・AI が登録したもの）
+      const customPanelList = panelPresets.filter(p => p.source !== 'builtin');
+      const customPcsList = pcsPresets.filter(p => p.source !== 'builtin');
 
       return (
         <div className="min-h-screen flex flex-col">
@@ -2736,7 +2576,16 @@
                       <i className="fa-solid fa-right-left text-emerald-500 text-xl"></i>
                       カスタム項目の入出力
                     </h2>
-                    <p className="text-xs text-slate-500 mb-4">ブラウザに保存したカスタムのパネル・PCS項目を JSON ファイルで書き出し／取り込みできます（別PC・別ブラウザへの移行に）。</p>
+                    <p className="text-xs text-slate-500 mb-4">パネル・PCSの一覧は社内で共有しています。旧版（ブラウザ保存）で書き出した JSON は「取り込み」で一覧に登録できます。「書き出し」は一覧全体を JSON で保存します。</p>
+                    {presetsLoad.status === 'loading' && (
+                      <p className="text-xs text-slate-500 mb-3"><i className="fa-solid fa-spinner fa-spin mr-1"></i>一覧を読み込んでいます…</p>
+                    )}
+                    {presetsLoad.status === 'error' && (
+                      <div className="mb-3 p-2 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                        一覧を読み込めませんでした（{presetsLoad.error}）。
+                        <button onClick={loadPresets} className="ml-2 underline font-bold">もう一度読み込む</button>
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         onClick={handleExportCustomPresets}
@@ -2761,34 +2610,40 @@
 
                     <div className="mt-4 space-y-3">
                       <div>
-                        <p className="text-xs font-bold text-slate-500 mb-1.5">保存済みパネル項目</p>
+                        <p className="text-xs font-bold text-slate-500 mb-1.5">利用者が登録したパネル項目</p>
                         {customPanelList.length === 0 ? (
                           <p className="text-xs text-slate-400">まだありません（パネル欄の「プリセット保存」で追加）</p>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
                             {customPanelList.map(p => (
-                              <span key={p.model} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-full pl-2.5 pr-1.5 py-0.5 text-xs text-slate-600">
+                              <span key={p.id} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-full pl-2.5 pr-1.5 py-0.5 text-xs text-slate-600" title={`登録: ${p.createdBy} / 更新: ${p.updatedBy}`}>
+                                <i className={`fa-solid ${p.status === 'verified' ? 'fa-circle-check text-emerald-600' : 'fa-triangle-exclamation text-amber-600'}`}></i>
                                 {p.model}
-                                <button onClick={() => handleDeleteCustomPanel(p.model)} className="text-slate-400 hover:text-red-500" title="削除">
-                                  <i className="fa-solid fa-xmark"></i>
-                                </button>
+                                {me.isAdmin && (
+                                  <button onClick={() => handleDeleteCustomPanel(p)} className="text-slate-400 hover:text-red-500" title="削除（管理者）">
+                                    <i className="fa-solid fa-xmark"></i>
+                                  </button>
+                                )}
                               </span>
                             ))}
                           </div>
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-slate-500 mb-1.5">保存済みPCS項目</p>
+                        <p className="text-xs font-bold text-slate-500 mb-1.5">利用者が登録したPCS項目</p>
                         {customPcsList.length === 0 ? (
                           <p className="text-xs text-slate-400">まだありません（PCS欄の「プリセット保存」で追加）</p>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
                             {customPcsList.map(p => (
-                              <span key={p.model} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-full pl-2.5 pr-1.5 py-0.5 text-xs text-slate-600">
+                              <span key={p.id} className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-full pl-2.5 pr-1.5 py-0.5 text-xs text-slate-600" title={`登録: ${p.createdBy} / 更新: ${p.updatedBy}`}>
+                                <i className={`fa-solid ${p.status === 'verified' ? 'fa-circle-check text-emerald-600' : 'fa-triangle-exclamation text-amber-600'}`}></i>
                                 {p.model}
-                                <button onClick={() => handleDeleteCustomPcs(p.model)} className="text-slate-400 hover:text-red-500" title="削除">
-                                  <i className="fa-solid fa-xmark"></i>
-                                </button>
+                                {me.isAdmin && (
+                                  <button onClick={() => handleDeleteCustomPcs(p)} className="text-slate-400 hover:text-red-500" title="削除（管理者）">
+                                    <i className="fa-solid fa-xmark"></i>
+                                  </button>
+                                )}
                               </span>
                             ))}
                           </div>
@@ -2803,6 +2658,10 @@
                       onPresetSelect={handlePanelPresetSelect}
                       presets={panelPresets}
                       onSaveCustom={handleSaveCustomPanel}
+                      editing={editingPanel}
+                      onVerify={handleVerifyPanel}
+                      onEdit={() => setEditingPanel(true)}
+                      onCancelEdit={handleCancelEditPanel}
                   />
                   
                   {/* 詳細シミュレーション条件入力 (Left Columnに追加) */}
@@ -2882,6 +2741,10 @@
                     onPresetSelect={handlePcsPresetSelect}
                     presets={pcsPresets}
                     onSaveCustom={handleSaveCustomPcs}
+                    editingPcsId={editingPcsId}
+                    onVerify={handleVerifyPcs}
+                    onEdit={(id) => setEditingPcsId(id)}
+                    onCancelEdit={handleCancelEditPcs}
                   />
                   {/* Old ConditionForm Removed */}
                   
