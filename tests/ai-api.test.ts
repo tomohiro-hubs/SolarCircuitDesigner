@@ -113,7 +113,9 @@ describe("型式から仕様を調べる", () => {
 
     // 1回目: Web 検索（web_search_20260318・直接呼び出し）、構造化出力なし。2回目: 構造化出力、ツールなし。
     expect(requests[0].model).toBe("claude-sonnet-5-5");
-    expect(requests[0].tools[0]).toMatchObject({ type: "web_search_20260318", allowed_callers: ["direct"] });
+    expect(requests[0].tools[0]).toMatchObject({ type: "web_search_20260318", allowed_callers: ["direct"], max_uses: 8 });
+    // 仕様書（PDF）を開いて読めるよう、Web fetch も付ける。
+    expect(requests[0].tools[1]).toMatchObject({ type: "web_fetch_20260318", name: "web_fetch", allowed_callers: ["direct"], max_uses: 5 });
     expect(requests[0].output_config.format).toBeUndefined();
     expect(requests[0].fallbacks).toBe("default");
     expect(requests[0].thinking).toBeUndefined();
@@ -123,6 +125,34 @@ describe("型式から仕様を調べる", () => {
 
     const usage = await db.prepare("SELECT ok, web_searches, input_tokens, output_tokens FROM ai_usage").first();
     expect(usage).toMatchObject({ ok: 1, web_searches: 2, input_tokens: 200, output_tokens: 100 });
+  });
+
+  it("Web fetch で開けた仕様書を出典の先頭にし、開けなかった回数と検索の回数を返す", async () => {
+    const fetchReply: Reply = () =>
+      message(
+        [
+          { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: { query: "CS6W-570TB-AG datasheet" } },
+          { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [] },
+          { type: "server_tool_use", id: "srvtoolu_2", name: "web_fetch", input: { url: "https://www.csisolar.com/ds.pdf" } },
+          {
+            type: "web_fetch_tool_result", tool_use_id: "srvtoolu_2",
+            content: { type: "web_fetch_result", url: "https://www.csisolar.com/ds.pdf", retrieved_at: null, content: { type: "document", title: "CS6W datasheet", citations: null, source: { type: "text", media_type: "text/plain", data: "…" } } },
+          },
+          { type: "server_tool_use", id: "srvtoolu_3", name: "web_fetch", input: { url: "https://dead.example/x.pdf" } },
+          { type: "web_fetch_tool_result", tool_use_id: "srvtoolu_3", content: { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" } },
+          { type: "text", text: "仕様書を開いて読んだ。", citations: [{ type: "web_search_result_location", url: "https://shop.example/cs6w", title: "店", cited_text: "…", encrypted_index: "x" }] },
+        ],
+        "end_turn",
+        { server_tool_use: { web_search_requests: 3 } },
+      );
+    const { fetcher } = fakeAnthropic([fetchReply, jsonReply(goodValues)]);
+    const { status, data } = await call("/api/spec-lookup", { kind: "panel", model: "CS6W-570TB-AG" }, env({ AI_FETCH: fetcher }));
+    expect(status).toBe(200);
+    expect(data.via).toBe("web");
+    expect(data.sources.map((source: any) => [source.url, source.opened])).toEqual([["https://www.csisolar.com/ds.pdf", true], ["https://shop.example/cs6w", false]]);
+    expect(data.draft.sourceUrls[0]).toBe("https://www.csisolar.com/ds.pdf");
+    expect(data.effort).toEqual({ webSearches: 3, opened: 1, fetchFailures: 1 });
+    expect(data.report).toContain("仕様書を開いて読んだ");
   });
 
   it("取り出した値が危ない（Voc 係数が正）ときは、値と一緒に問題を返す", async () => {
@@ -186,6 +216,81 @@ describe("型式から仕様を調べる", () => {
     const response = await call("/api/spec-lookup", { kind: "panel", model: "A" }, env({ AI_FETCH: fetcher, ANTHROPIC_KEY_STORE: store, ANTHROPIC_API_KEY: undefined }));
     expect(response.status).toBe(503);
     expect(requests).toHaveLength(0);
+  });
+});
+
+describe("仕様書の PDF から読み取る", () => {
+  // "%PDF-1.7 ..." を base64 にしたもの（中身は作り物。Anthropic には送らない）。
+  const pdf = Buffer.from("%PDF-1.7\n% test datasheet\n").toString("base64");
+  const entry = (model: string, pmax: number) => ({ model, pmax, voc: 51.8, vmp: 42.7, isc: 13.81, imp: 13.35, tempCoeffVoc: -0.25, tempCoeffIsc: 0.05, tempCoeffPmax: -0.29 });
+  const pdfValue = { manufacturer: "Canadian Solar", datasheetVersion: "V2.0", notes: "", entries: [entry("CS6W-565TB-AG", 565), entry("CS6W-570TB-AG", 570)] };
+
+  it("PDF を document ブロックで1回だけ送り、入力した型式の列を下書きにする", async () => {
+    const { fetcher, requests } = fakeAnthropic([jsonReply(pdfValue)]);
+    const { status, data } = await call("/api/spec-pdf", { kind: "panel", model: "cs6w-570tb-ag", fileName: "ds.pdf", data: pdf }, env({ AI_FETCH: fetcher }));
+    expect(status).toBe(200);
+    expect(data.via).toBe("pdf");
+    expect(data.fileName).toBe("ds.pdf");
+    expect(data.draft.exactModelFound).toBe(true);
+    expect(data.draft.values).toMatchObject({ model: "CS6W-570TB-AG", pmax: 570, tempCoeffVoc: -0.25 });
+    expect(data.draft.errors).toEqual([]);
+    expect(data.draft.sourceUrls).toEqual([]);
+    expect(data.candidates.map((c: any) => c.model)).toEqual(["CS6W-565TB-AG", "CS6W-570TB-AG"]);
+
+    expect(requests).toHaveLength(1);
+    const content = requests[0].messages[0].content;
+    expect(content[0]).toEqual({ type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf } });
+    expect(content[1].type).toBe("text");
+    expect(requests[0].tools).toBeUndefined();
+    expect(requests[0].output_config).toMatchObject({ effort: "high", format: { type: "json_schema" } });
+    expect(requests[0].fallbacks).toBe("default");
+    expect(JSON.stringify(requests[0])).not.toMatch(/"citations"/);
+
+    const usage = await db.prepare("SELECT ok, action, web_searches FROM ai_usage").first();
+    expect(usage).toMatchObject({ ok: 1, action: "spec_lookup", web_searches: 0 });
+  });
+
+  it("型式が無ければ候補を返し、PDF に無い型式なら値を入れない", async () => {
+    const first = fakeAnthropic([jsonReply(pdfValue)]);
+    const blank = await call("/api/spec-pdf", { kind: "panel", data: pdf }, env({ AI_FETCH: first.fetcher }));
+    expect(blank.data.draft.exactModelFound).toBe(false);
+    expect(blank.data.draft.errors[0]).toContain("2 個の型式");
+    expect(blank.data.candidates[1].draft).toMatchObject({ exactModelFound: true, errors: [] });
+
+    const second = fakeAnthropic([jsonReply(pdfValue)]);
+    const other = await call("/api/spec-pdf", { kind: "panel", model: "CS6W-575TB-AG", data: pdf }, env({ AI_FETCH: second.fetcher }));
+    expect(other.data.draft.exactModelFound).toBe(false);
+    expect(other.data.draft.values.voc).toBeUndefined();
+    expect(other.data.draft.errors[0]).toContain("CS6W-565TB-AG、CS6W-570TB-AG");
+
+    const third = fakeAnthropic([jsonReply({ ...pdfValue, entries: [entry("CS6W-570TB-AG", 570)] })]);
+    const single = await call("/api/spec-pdf", { kind: "panel", data: pdf }, env({ AI_FETCH: third.fetcher }));
+    expect(single.data.draft).toMatchObject({ exactModelFound: true, values: { model: "CS6W-570TB-AG" } });
+  });
+
+  it("読んだ値が危ない（Voc 係数が正）ときは、値と一緒に問題を返す", async () => {
+    const { fetcher } = fakeAnthropic([jsonReply({ ...pdfValue, entries: [{ ...entry("CS6W-570TB-AG", 570), tempCoeffVoc: 0.25 }] })]);
+    const { data } = await call("/api/spec-pdf", { kind: "panel", model: "CS6W-570TB-AG", data: pdf }, env({ AI_FETCH: fetcher }));
+    expect(data.draft.errors.join()).toContain("温度係数(Voc)");
+  });
+
+  it("PDF でないもの・大きすぎるものは AI を呼ばずに断る", async () => {
+    const { fetcher, requests } = fakeAnthropic([]);
+    const notPdf = await call("/api/spec-pdf", { kind: "panel", data: Buffer.from("hello").toString("base64") }, env({ AI_FETCH: fetcher }));
+    expect(notPdf.status).toBe(400);
+    const broken = await call("/api/spec-pdf", { kind: "panel", data: "JVBERi0!!" }, env({ AI_FETCH: fetcher }));
+    expect(broken.status).toBe(400);
+    const big = await call("/api/spec-pdf", { kind: "panel", data: `JVBERi0${"A".repeat(14 * 1024 * 1024)}` }, env({ AI_FETCH: fetcher }));
+    expect(big.status).toBe(413);
+    expect(requests).toHaveLength(0);
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM ai_usage").first()).toMatchObject({ n: 0 });
+  });
+
+  it("回数の上限は「AIで仕様を調べる」と共通", async () => {
+    const { fetcher } = fakeAnthropic([searchReply("…", []), jsonReply(goodValues)]);
+    const limited = env({ AI_FETCH: fetcher, AI_SPEC_LOOKUP_DAILY_LIMIT: "1" });
+    expect((await call("/api/spec-lookup", { kind: "panel", model: "A" }, limited)).status).toBe(200);
+    expect((await call("/api/spec-pdf", { kind: "panel", data: pdf }, limited)).status).toBe(429);
   });
 });
 

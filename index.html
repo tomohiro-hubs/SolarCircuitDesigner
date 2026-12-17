@@ -82,6 +82,14 @@
       if (!response.ok) throw new ApiError((data && data.error) || `通信に失敗しました（${response.status}）`, response.status, data);
       return data;
     }
+    // 仕様書の PDF を API に送る形（base64。改行なし）にする。大きさの上限はサーバーと同じ 10MB。
+    const MAX_PDF_BYTES = 10 * 1024 * 1024;
+    const readFileAsBase64 = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || '').replace(/^data:[^,]*,/, ''));
+      reader.onerror = () => reject(new Error('PDFのファイルを読めませんでした。'));
+      reader.readAsDataURL(file);
+    });
     const PANEL_SPEC_KEYS = ['manufacturer', 'model', 'pmax', 'voc', 'vmp', 'isc', 'imp', 'tempCoeffVoc', 'tempCoeffIsc', 'tempCoeffPmax'];
     const PCS_SPEC_KEYS = ['manufacturer', 'model', 'ratedPower', 'efficiency', 'totalCircuits', 'mpptCount', 'ratedInputVoltage', 'startupVoltage', 'maxInputVoltage', 'mpptMinVoltage', 'mpptMaxVoltage', 'maxInputCurrentPerCircuit', 'maxIscPerCircuit', 'maxIscTotal'];
     // 一覧の項目から、計算に使う仕様値だけを取り出す（空の値は ''）。
@@ -122,6 +130,15 @@
         next[k] = value === null || value === undefined ? '' : value;
       });
       return next;
+    };
+    // AI で調べ始めるときの状態。PDF の型式を選び直すときは、最初に入力した型式・メーカーを引き継ぐ。
+    const lookupStart = (source, current, item) => {
+      const picking = !!source && source.type === 'candidate' && !!current && current.status === 'done';
+      return {
+        via: source && (source.type === 'pdf' || source.type === 'candidate') ? 'pdf' : 'web',
+        requestedModel: picking ? current.requestedModel : item.model,
+        keptManufacturer: picking ? current.keptManufacturer : String(item.manufacturer || '').trim()
+      };
     };
     const numberOr = (value, fallback) => (value === '' || value === null || value === undefined || !Number.isFinite(Number(value)) ? fallback : Number(value));
 
@@ -780,10 +797,40 @@
       );
     };
 
-    // --- 型式から仕様を AI で調べる欄（パネル・PCS 共通） ---
+    // AI が調べた出典と、どこまで調べたか（検索の回数・開いた資料の数）を1行で出す。PDF から読み取ったときは出さない。
+    const AiSourcesLine = ({ result, label }) => {
+      if (!result || result.via === 'pdf') return null;
+      const effort = result.effort;
+      return (
+        <>
+          {effort && (
+            <p className="text-slate-600">
+              調べた量: Web検索 {effort.webSearches}回・開いて読んだ資料 {effort.opened}件
+              {effort.fetchFailures > 0 && `（開けなかった資料 ${effort.fetchFailures}件）`}
+            </p>
+          )}
+          {result.sources.length > 0 && (
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <span className="text-slate-600">{label}:</span>
+              {result.sources.map((source, i) => (
+                <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline break-all">
+                  {source.title || `出典${i + 1}`}{source.opened && <span className="ml-0.5 text-slate-500 no-underline">（開いて読んだ）</span>}
+                </a>
+              ))}
+            </div>
+          )}
+        </>
+      );
+    };
+
+    // --- 型式から仕様を AI で調べる欄・仕様書の PDF から読み取る欄（パネル・PCS 共通） ---
     // 調べた値は入力欄に入るだけで、一覧には入らない。人が仕様書と照らしてから「プリセット保存」で登録する。
+    // onLookup(source): source が無ければ Web で調べる。{ type: 'pdf', file } は PDF から読み取る。
+    // { type: 'candidate', index } は、読み取った PDF にある型式の中から1つを選ぶ（AI はもう一度は呼ばない）。
     const AiLookupBox = ({ lookup, onLookup, onRegister, disabled }) => {
+      const fileRef = useRef(null);
       const loading = lookup && lookup.status === 'loading';
+      const loadingPdf = loading && lookup.via === 'pdf';
       const result = lookup && lookup.status === 'done' ? lookup.result : null;
       const draft = result ? result.draft : null;
       // 型式の比べ方は一覧と同じ（全角・半角、大文字・小文字、空白の違いは同じとみなす）。
@@ -794,19 +841,37 @@
       const showAiManufacturer = aiManufacturer && keptManufacturer && normalizeKey(aiManufacturer) !== normalizeKey(keptManufacturer);
       // 登録をすすめるのは、型式がそのまま見つかり、値に問題が無いときだけ。
       const canRegister = onRegister && draft && draft.exactModelFound && draft.errors.length === 0;
+      // PDF に型式が複数あるときは、PDF の型式から選ばせる（選んだあとも出しておき、別の列に変えられるようにする。AI はもう一度は呼ばない）。
+      const allCandidates = result && result.via === 'pdf' ? (result.candidates || []) : [];
+      const candidates = allCandidates.length > 1 || (draft && !draft.exactModelFound) ? allCandidates : [];
+      const pickFile = (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (file) onLookup({ type: 'pdf', file });
+      };
       return (
         <div className="mb-4 rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onLookup}
+              onClick={() => onLookup()}
               disabled={loading || disabled}
               className="px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold"
             >
-              <i className={`fa-solid ${loading ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'} mr-1`}></i>
-              {loading ? 'AIが仕様書を調べています（1〜3分）' : 'AIで仕様を調べる'}
+              <i className={`fa-solid ${loading && !loadingPdf ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'} mr-1`}></i>
+              {loading && !loadingPdf ? 'AIが仕様書を調べています（1〜4分）' : 'AIで仕様を調べる'}
             </button>
-            <span className="text-slate-600">メーカーと型式を入れて押すと、AIがメーカーの仕様書を探して値を入れます。</span>
+            <button
+              type="button"
+              onClick={() => fileRef.current && fileRef.current.click()}
+              disabled={loading || disabled}
+              className="px-3 py-1.5 rounded border border-violet-400 bg-white hover:bg-violet-100 disabled:opacity-60 disabled:cursor-not-allowed text-violet-800 font-bold"
+            >
+              <i className={`fa-solid ${loadingPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'} mr-1`}></i>
+              {loadingPdf ? 'AIがPDFを読み取っています（1分ほど）' : '仕様書PDFから読み取る'}
+            </button>
+            <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={pickFile} />
+            <span className="text-slate-600">メーカーと型式を入れて「AIで仕様を調べる」を押すと、AIがメーカーの仕様書を探して値を入れます。仕様書のPDFが手元にあれば「仕様書PDFから読み取る」で、PDFの表から値を入れます（型式が空なら、PDFにある型式から選べます。10MBまで）。</span>
           </div>
           {lookup && lookup.status === 'error' && (
             <p className="text-red-700 font-bold">{lookup.error}</p>
@@ -817,6 +882,7 @@
                 <i className="fa-solid fa-triangle-exclamation mr-1"></i>
                 {result.notice}
               </p>
+              {result.via === 'pdf' && result.fileName && <p className="text-slate-700">読み取ったPDF: {result.fileName}</p>}
               {replacedModel && (
                 <p className="text-red-700 font-bold">
                   入力した型式「{lookup.requestedModel}」と、AIが見つけた型式「{draft.values.model}」が違います。型式欄はAIの型式に置き換えました。別の型式の値でないか、仕様書で確かめてください。
@@ -833,21 +899,33 @@
                   {draft.errors.map((message, i) => <li key={i}>{message}</li>)}
                 </ul>
               )}
-              {draft.notes && <p className="text-slate-700 whitespace-pre-wrap">確かめること: {draft.notes}</p>}
-              {result.sources.length > 0 && (
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  <span className="text-slate-600">出典:</span>
-                  {result.sources.map((source, i) => (
-                    <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline break-all">
-                      {source.title || `出典${i + 1}`}
-                    </a>
-                  ))}
+              {candidates.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-slate-700 font-bold">PDFにある型式（使う型式を選ぶと、その列の値が入ります）:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {candidates.map((candidate, i) => (
+                      <button
+                        key={candidate.model}
+                        type="button"
+                        onClick={() => onLookup({ type: 'candidate', index: i })}
+                        aria-pressed={draft.exactModelFound && normalizeKey(draft.values.model) === normalizeKey(candidate.model)}
+                        className={`rounded border px-2 py-1 font-bold ${draft.exactModelFound && normalizeKey(draft.values.model) === normalizeKey(candidate.model) ? 'border-violet-600 bg-violet-600 text-white' : 'border-violet-300 bg-white text-violet-800 hover:bg-violet-100'}`}
+                      >
+                        {candidate.model}
+                        {candidate.draft.errors.length > 0 && <span className="ml-1 text-red-600">（値に問題あり）</span>}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
-              <details>
-                <summary className="cursor-pointer text-slate-600">AIの調査の報告文を見る</summary>
-                <p className="mt-1 whitespace-pre-wrap text-slate-700">{result.report}</p>
-              </details>
+              {draft.notes && <p className="text-slate-700 whitespace-pre-wrap">確かめること: {draft.notes}</p>}
+              <AiSourcesLine result={result} label="出典" />
+              {result.report && (
+                <details>
+                  <summary className="cursor-pointer text-slate-600">AIの調査の報告文を見る（見つからなかった理由もここに出ます）</summary>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-700">{result.report}</p>
+                </details>
+              )}
               {canRegister && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-indigo-200 bg-white p-2.5">
                   <i className="fa-solid fa-circle-plus text-indigo-500"></i>
@@ -1154,7 +1232,7 @@
     // --- パネルの登録（新しい型式を社内の一覧に足す） ---
     // AI で調べた値も、人が手で入れた値も、ここで確かめてから登録する。登録した行は必ず「仕様書と未照合」。
     // 同じ型式がすでにあれば登録させず、その行を使うよう案内する（サーバーも 409 で断る）。
-    const PanelRegisterModal = ({ initial, presets, onClose, onRegister, onPickExisting, runSpecLookup }) => {
+    const PanelRegisterModal = ({ initial, presets, onClose, onRegister, onPickExisting, runAiSpec }) => {
       const [form, setForm] = useState(() => ({ ...pickSpec(initial ? initial.values : {}, PANEL_SPEC_KEYS) }));
       const [lookup, setLookup] = useState(initial ? initial.lookup : null);
       const [useNow, setUseNow] = useState(true);
@@ -1165,14 +1243,14 @@
       const safetyErrors = validatePanelSafety(form);
       const change = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); };
 
-      const handleLookup = async () => {
-        if (existing) return;
-        const keptManufacturer = String(form.manufacturer || '').trim();
-        setLookup({ status: 'loading' });
+      const handleLookup = async (source) => {
+        if (existing && !(source && source.type === 'candidate')) return;
+        const start = lookupStart(source, lookup, form);
+        setLookup({ status: 'loading', via: start.via });
         try {
-          const result = await runSpecLookup('panel', form);
+          const result = await runAiSpec('panel', form, source, lookup);
           setForm(prev => applyLookupDraft(prev, result.draft, PANEL_SPEC_KEYS));
-          setLookup({ status: 'done', result, requestedModel: form.model, keptManufacturer });
+          setLookup({ status: 'done', result, requestedModel: start.requestedModel, keptManufacturer: start.keptManufacturer });
         } catch (e) {
           setLookup({ status: 'error', error: e.message });
         }
@@ -1288,9 +1366,12 @@
     // AI の調査は比べる手がかりにするだけ。照合済みにするのは必ず人で、押した人の社員IDと日時が残る。
     // AI の結果は App 側に持つので、調べている途中で閉じても失われない（開き直すと出る）。
     const formatSpecValue = (value, unit) => (isBlank(value) ? '—' : `${value}${unit ? ` ${unit}` : ''}`);
+    // onRunCheck(kind, item, source): source が無ければ Web で調べる。{ type: 'pdf', file } は添付した仕様書の PDF と比べる。
     const SpecCheckModal = ({ kind, item, check, onRunCheck, onVerify, onApplyAi, onEditByHand, onClose }) => {
       const meta = SPEC_KIND[kind];
+      const fileRef = useRef(null);
       const loading = !!check && check.status === 'loading';
+      const loadingPdf = loading && check.via === 'pdf';
       const result = check && check.status === 'done' ? check.result : null;
       const draft = result ? result.draft : null;
       const compared = useMemo(() => compareWithDraft(kind, item, draft), [kind, item, draft]);
@@ -1324,7 +1405,7 @@
       const handleVerify = async () => {
         const lines = [];
         if (compared && compared.usable && compared.diff > 0) {
-          lines.push(`注意: AIの調査では ${compared.diff}項目が一覧の値と違います（${diffRows.map(r => r.label).join('、')}）。`, '');
+          lines.push(`注意: ${result.via === 'pdf' ? 'PDFの読み取り' : 'AIの調査'}では ${compared.diff}項目が一覧の値と違います（${diffRows.map(r => r.label).join('、')}）。`, '');
         }
         lines.push(`${meta.label}「${item.model}」の全ての値を、メーカーの仕様書（データシート）と照らし合わせましたか？`);
         lines.push('照合済みにすると、あなたの社員IDと日時が記録されます。');
@@ -1355,7 +1436,8 @@
         const sourceUrls = [...new Set([...(draft.sourceUrls || []), ...(item.sourceUrls || [])])].slice(0, 10);
         // メモの先頭に、AI の値に直したこと（いつ・どのAI・どの仕様書・何を何に）を残す（今のメモは下に残す）。
         const changes = chosen.map(r => `${r.label} ${formatSpecValue(r.registered, r.unit)}→${formatSpecValue(r.ai, r.unit)}`).join('、');
-        const record = `${new Date().toISOString().slice(0, 10)} AIの調査（${result.model}${draft.datasheetVersion ? `・仕様書: ${draft.datasheetVersion}` : ''}）の値に直した: ${changes}`;
+        const origin = result.via === 'pdf' ? `仕様書PDF「${result.fileName || '名前なし'}」のAI読み取り` : 'AIの調査';
+        const record = `${new Date().toISOString().slice(0, 10)} ${origin}（${result.model}${draft.datasheetVersion ? `・仕様書: ${draft.datasheetVersion}` : ''}）の値に直した: ${changes}`;
         const note = [record, item.note].filter(Boolean).join('\n').slice(0, 2000);
         setBusy('apply');
         setError('');
@@ -1440,22 +1522,45 @@
                   disabled={loading || !!busy}
                   className="px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold"
                 >
-                  <i className={`fa-solid ${loading ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'} mr-1`}></i>
-                  {loading ? 'AIが仕様書を調べています（1〜3分）' : result ? 'AIでもう一度調べる' : 'AIで仕様書と比べる'}
+                  <i className={`fa-solid ${loading && !loadingPdf ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'} mr-1`}></i>
+                  {loading && !loadingPdf ? 'AIが仕様書を調べています（1〜4分）' : result && result.via !== 'pdf' ? 'AIでもう一度調べる' : 'AIで仕様書と比べる'}
                 </button>
-                <span className="text-slate-600">AIがメーカーの仕様書を探し、一覧の値と1項目ずつ比べます。1回 約0.2ドルかかります。AIの結果だけでは照合済みになりません。</span>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current && fileRef.current.click()}
+                  disabled={loading || !!busy}
+                  className="px-3 py-1.5 rounded border border-violet-400 bg-white hover:bg-violet-100 disabled:opacity-60 disabled:cursor-not-allowed text-violet-800 font-bold"
+                >
+                  <i className={`fa-solid ${loadingPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'} mr-1`}></i>
+                  {loadingPdf ? 'AIがPDFを読み取っています（1分ほど）' : '仕様書PDFと比べる'}
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files && e.target.files[0];
+                    e.target.value = '';
+                    if (file) onRunCheck(kind, item, { type: 'pdf', file });
+                  }}
+                />
+                <span className="text-slate-600">「AIで仕様書と比べる」はAIがメーカーの仕様書をWebで探し、一覧の値と1項目ずつ比べます（1回 約0.2〜0.5ドル）。手元に仕様書のPDFがあれば「仕様書PDFと比べる」で、PDFの表と比べます（10MBまで）。AIの結果だけでは照合済みになりません。</span>
               </div>
-              {loading && <p className="text-slate-600">この画面を閉じても調べ続けます。終わったら、もう一度開くと結果が出ます。</p>}
+              {loading && <p className="text-slate-600">この画面を閉じても{loadingPdf ? '読み取り' : '調べ'}続けます。終わったら、もう一度開くと結果が出ます。</p>}
               {check && check.status === 'error' && <p className="text-red-700 font-bold">{check.error}</p>}
-              {compared && !compared.usable && compared.reason === 'notFound' && (
-                <p className="text-red-700 font-bold">AIは、型式が完全に一致する仕様書を見つけられませんでした。比べた結果は出していません。仕様書を探して、自分で照らしてください。</p>
-              )}
+              {result && result.via === 'pdf' && <p className="text-slate-700">比べたPDF: {result.fileName || '名前なし'}</p>}
+              {compared && !compared.usable && compared.reason === 'notFound' && (result.via === 'pdf' ? (
+                <p className="text-red-700 font-bold">{draft.errors.join(' ')} 比べた結果は出していません。</p>
+              ) : (
+                <p className="text-red-700 font-bold">AIは、型式が完全に一致する仕様書を見つけられませんでした。比べた結果は出していません。下の「AIの調査の報告文」に、探した資料と見つからなかった理由が出ます。仕様書のPDFがあれば「仕様書PDFと比べる」を使ってください。</p>
+              ))}
               {compared && !compared.usable && compared.reason === 'otherModel' && (
                 <p className="text-red-700 font-bold">AIが見つけた型式「{compared.aiModel}」は、この行の型式と違います。別の型式の仕様書なので、比べた結果は出していません。</p>
               )}
               {showAi && (
                 <p className={`font-bold ${compared.diff > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-                  AIの調査では、{compared.rows.length}項目中 {compared.match}項目が一致
+                  {result.via === 'pdf' ? 'PDFの読み取りでは' : 'AIの調査では'}、{compared.rows.length}項目中 {compared.match}項目が一致
                   {compared.diff > 0 && `、${compared.diff}項目が違います`}
                   {compared.missing > 0 && `（${compared.missing}項目は仕様書に見つかりませんでした）`}。
                   {compared.diff === 0 && '一致していても、照合済みにする前に仕様書そのものを見て確かめてください。'}
@@ -1471,19 +1576,25 @@
               )}
               {draft && draft.datasheetVersion && <p className="text-slate-700">仕様書の版: {draft.datasheetVersion}</p>}
               {draft && draft.notes && <p className="text-slate-700 whitespace-pre-wrap">確かめること: {draft.notes}</p>}
+              {result && result.via !== 'pdf' && result.effort && (
+                <p className="text-slate-600">
+                  調べた量: Web検索 {result.effort.webSearches}回・開いて読んだ資料 {result.effort.opened}件
+                  {result.effort.fetchFailures > 0 && `（開けなかった資料 ${result.effort.fetchFailures}件）`}
+                </p>
+              )}
               {result && result.sources.length > 0 && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   <span className="text-slate-600">AIが読んだ仕様書:</span>
                   {result.sources.map((source, i) => (
                     <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline break-all">
-                      {source.title || `出典${i + 1}`}
+                      {source.title || `出典${i + 1}`}{source.opened && <span className="ml-0.5 text-slate-500">（開いて読んだ）</span>}
                     </a>
                   ))}
                 </div>
               )}
-              {result && (
+              {result && result.report && (
                 <details>
-                  <summary className="cursor-pointer text-slate-600">AIの調査の報告文を見る</summary>
+                  <summary className="cursor-pointer text-slate-600">AIの調査の報告文を見る（見つからなかった理由もここに出ます）</summary>
                   <p className="mt-1 whitespace-pre-wrap text-slate-700">{result.report}</p>
                 </details>
               )}
@@ -1732,7 +1843,7 @@
               <InputField label="メーカー" value={pcs.manufacturer} onChange={(v) => onChange(pcs.id, 'manufacturer', v)} type="text" disabled={!isCustom} />
               <InputField label="型式" value={pcs.model} onChange={(v) => onChange(pcs.id, 'model', v)} type="text" disabled={!isCustom} />
             </div>
-            {!selected && onLookup && <AiLookupBox lookup={lookups[pcs.id]} onLookup={() => onLookup(pcs.id)} />}
+            {!selected && onLookup && <AiLookupBox lookup={lookups[pcs.id]} onLookup={(source) => onLookup(pcs.id, source)} />}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <InputField label="定格出力" value={pcs.ratedPower} onChange={(v) => onChange(pcs.id, 'ratedPower', v)} unit="W" disabled={!isCustom} />
               <InputField label="変換効率" value={pcs.efficiency} onChange={(v) => onChange(pcs.id, 'efficiency', v)} unit="%" disabled={!isCustom} />
@@ -2863,7 +2974,7 @@
         // メーカー名は比べない（人が入れたメーカー名を残すので、AI の社名と違っても値の出どころは AI のまま）。
         const same = keys.every(k => k === 'manufacturer' || String(spec[k] ?? '') === String(draft.values[k] ?? ''));
         const note = [
-          `AIの調査（${lookup.result.model}）`,
+          lookup.result.via === 'pdf' ? `仕様書PDF「${lookup.result.fileName || '名前なし'}」のAI読み取り（${lookup.result.model}）` : `AIの調査（${lookup.result.model}）`,
           draft.datasheetVersion ? `仕様書: ${draft.datasheetVersion}` : '',
           draft.notes ? `確かめること: ${draft.notes}` : ''
         ].filter(Boolean).join(' / ').slice(0, 2000);
@@ -2877,6 +2988,28 @@
         return apiRequest('spec-lookup', { method: 'POST', body: { kind, model: item.model, manufacturer: item.manufacturer || '' } });
       }, []);
 
+      // 仕様書の PDF を AI に読み取らせる（型式が空なら、PDF にある型式を候補で返す）。PDF は保存しない。
+      const runSpecPdf = useCallback(async (kind, item, file) => {
+        if (!file) throw new Error('PDFを選んでください。');
+        if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name || '')) throw new Error('PDFのファイルを選んでください。');
+        if (file.size > MAX_PDF_BYTES) throw new Error('PDFが大きすぎます（10MBまで）。仕様書のページだけのPDFにしてください。');
+        const data = await readFileAsBase64(file);
+        return apiRequest('spec-pdf', { method: 'POST', body: { kind, model: item.model || '', manufacturer: item.manufacturer || '', fileName: file.name || '', data } });
+      }, []);
+
+      // source: 無ければ Web で調べる。{ type: 'pdf', file } は PDF から読み取る。
+      // { type: 'candidate', index } は、前に読み取った PDF の型式から選ぶ（AI は呼ばない）。
+      const runAiSpec = useCallback(async (kind, item, source, current) => {
+        if (source && source.type === 'candidate') {
+          const previous = current && current.status === 'done' ? current.result : null;
+          const candidate = previous && previous.candidates ? previous.candidates[source.index] : null;
+          if (!candidate) throw new Error('選んだ型式が見つかりません。PDFをもう一度読み取ってください。');
+          return { ...previous, draft: candidate.draft };
+        }
+        if (source && source.type === 'pdf') return runSpecPdf(kind, item, source.file);
+        return runSpecLookup(kind, item);
+      }, [runSpecLookup, runSpecPdf]);
+
       // パネルの一覧から1行を選んで設計に使う（型式名ではなく id で選ぶ）。
       const handlePickPanel = useCallback((item) => {
         setEditingPanel(false);
@@ -2884,23 +3017,23 @@
         setPanel(prev => ({ ...prev, ...pickSpec(item, PANEL_SPEC_KEYS), presetId: item.id }));
       }, []);
 
-      const handleLookupPanel = useCallback(async () => {
-        // 一覧にある型式なら、料金のかかる AI を呼ぶ前に、一覧の値を使うかを聞く。
-        const existing = findSameModel(panelPresets, panel.model);
+      const handleLookupPanel = useCallback(async (source) => {
+        // 一覧にある型式なら、料金のかかる AI を呼ぶ前に、一覧の値を使うかを聞く（PDF の型式を選ぶときは AI を呼ばないので聞かない）。
+        const existing = source && source.type === 'candidate' ? null : findSameModel(panelPresets, panel.model);
         if (existing) {
           if (confirm(`型式「${existing.model}」（${existing.manufacturer}・${existing.pmax}W）は、もう一覧にあります。\n一覧の値を使いますか？（AIでは調べません）`)) handlePickPanel(existing);
           return;
         }
-        const keptManufacturer = String(panel.manufacturer || '').trim();
-        setPanelLookup({ status: 'loading' });
+        const start = lookupStart(source, panelLookup, panel);
+        setPanelLookup({ status: 'loading', via: start.via });
         try {
-          const result = await runSpecLookup('panel', panel);
+          const result = await runAiSpec('panel', panel, source, panelLookup);
           setPanel(prev => (prev.presetId ? prev : applyLookupDraft(prev, result.draft, PANEL_SPEC_KEYS)));
-          setPanelLookup({ status: 'done', result, requestedModel: panel.model, keptManufacturer });
+          setPanelLookup({ status: 'done', result, requestedModel: start.requestedModel, keptManufacturer: start.keptManufacturer });
         } catch (e) {
           setPanelLookup({ status: 'error', error: e.message });
         }
-      }, [panel, panelPresets, runSpecLookup, handlePickPanel]);
+      }, [panel, panelPresets, panelLookup, runAiSpec, handlePickPanel]);
 
       // 新しいパネルを社内の一覧に登録する（パネル欄の「プリセット保存」と、登録のモーダルの両方がここを通る）。
       // 安全の確認（Voc の温度係数など）は必ずここで見る。登録した行は「仕様書と未照合」。
@@ -2978,16 +3111,16 @@
       // checkTarget: { kind, id, pcsSlotId? }（null なら閉じている）。specChecks: 行ごとの AI の調査の結果。
       const [checkTarget, setCheckTarget] = useState(null);
       const [specChecks, setSpecChecks] = useState({});
-      const runSpecCheck = useCallback(async (kind, item) => {
+      const runSpecCheck = useCallback(async (kind, item, source) => {
         const key = `${kind}:${item.id}`;
-        setSpecChecks(prev => ({ ...prev, [key]: { status: 'loading' } }));
+        setSpecChecks(prev => ({ ...prev, [key]: { status: 'loading', via: source && source.type === 'pdf' ? 'pdf' : 'web' } }));
         try {
-          const result = await runSpecLookup(kind, item);
+          const result = await runAiSpec(kind, item, source, null);
           setSpecChecks(prev => ({ ...prev, [key]: { status: 'done', result } }));
         } catch (e) {
           setSpecChecks(prev => ({ ...prev, [key]: { status: 'error', error: e.message } }));
         }
-      }, [runSpecLookup]);
+      }, [runAiSpec]);
       // 照合済みにする（押した人の社員IDと日時がサーバーに残る）。ほかの人が先に変えていたら一覧を読み直して知らせる。
       const verifySpecItem = useCallback(async (kind, item) => {
         try {
@@ -3187,19 +3320,20 @@
         setPcsLookups(prev => ({ ...prev, [id]: null }));
       }, [pcsPresets, editingPcsId]);
 
-      const handleLookupPcs = useCallback(async (id) => {
+      const handleLookupPcs = useCallback(async (id, source) => {
         const pcs = pcsList.find(p => p.id === id);
         if (!pcs) return;
-        const keptManufacturer = String(pcs.manufacturer || '').trim();
-        setPcsLookups(prev => ({ ...prev, [id]: { status: 'loading' } }));
+        const current = pcsLookups[id];
+        const start = lookupStart(source, current, pcs);
+        setPcsLookups(prev => ({ ...prev, [id]: { status: 'loading', via: start.via } }));
         try {
-          const result = await runSpecLookup('pcs', pcs);
+          const result = await runAiSpec('pcs', pcs, source, current);
           setPcsList(prev => prev.map(item => (item.id === id && !item.presetId ? applyLookupDraft(item, result.draft, PCS_SPEC_KEYS) : item)));
-          setPcsLookups(prev => ({ ...prev, [id]: { status: 'done', result, requestedModel: pcs.model, keptManufacturer } }));
+          setPcsLookups(prev => ({ ...prev, [id]: { status: 'done', result, requestedModel: start.requestedModel, keptManufacturer: start.keptManufacturer } }));
         } catch (e) {
           setPcsLookups(prev => ({ ...prev, [id]: { status: 'error', error: e.message } }));
         }
-      }, [pcsList, runSpecLookup]);
+      }, [pcsList, pcsLookups, runAiSpec]);
 
       // カスタム入力したPCSを社内で共有する一覧に登録する（「値を直す」のときは更新）
       const handleSaveCustomPcs = useCallback(async (id) => {
@@ -3772,7 +3906,7 @@
                       onClose={() => setRegisterDraft(null)}
                       onRegister={handleRegisterFromModal}
                       onPickExisting={handlePickFromModal}
-                      runSpecLookup={runSpecLookup}
+                      runAiSpec={runAiSpec}
                     />
                   )}
                   {/* 照合の画面はパネル・PCS で共通（一覧のモーダルの上に重ねて開く） */}

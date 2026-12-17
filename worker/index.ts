@@ -8,6 +8,7 @@ import { authenticate, authErrorResponse, type PortalEnv } from "./portal";
 import { aiConfig } from "./ai-config";
 import { aiDesign, type AiDesignEnv } from "./ai-design";
 import { specLookup, type SpecLookupEnv } from "./spec-lookup";
+import { specPdf } from "./spec-pdf";
 import { createSpec, deleteSpec, importSpecs, listPresets, updateSpec, verifySpec, type SpecEnv } from "./specs";
 
 export { json } from "./http";
@@ -56,6 +57,7 @@ const ROUTES: Route[] = [
   route("/api/pcs/:id", { PUT: updateSpec("pcs"), DELETE: deleteSpec("pcs") }),
   route("/api/pcs/:id/verify", { POST: verifySpec("pcs") }),
   route("/api/spec-lookup", { POST: specLookup }),
+  route("/api/spec-pdf", { POST: specPdf }),
   route("/api/ai-design", { POST: aiDesign }),
 ];
 

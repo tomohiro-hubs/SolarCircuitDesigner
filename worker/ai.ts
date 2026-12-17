@@ -5,6 +5,10 @@
 // - forced の tool_choice（any・tool）は 400 になるので使わない。
 // - 構造化出力は output_config.format（json_schema）。最小・最大などの制約は送らず、受け取ったあとにサーバーで検証する。
 // - Web 検索（サーバー側のツール）の答えには引用が付くが、引用は構造化出力と一緒に使えない。検索と取り出しは2回に分ける。
+// - Web 検索の結果は抜粋だけで、仕様書（多くは PDF）の表までは読めない。Web fetch（web_fetch_20260318）を一緒に付け、
+//   検索で見つけた URL を開いて読ませる（fetch は会話に出た URL しか開けない）。PDF には max_content_tokens が効かない。
+// - 人が添付した仕様書の PDF は document ブロック（base64）で渡す。スキャンした PDF もページの画像として読める（OCR は別に要らない）。
+//   document の引用（citations）は構造化出力と一緒に使えないので付けない。
 // - stop_reason は必ず確かめる（refusal・max_tokens は使えない応答）。pause_turn は応答をそのまま送り返して続ける（回数に上限）。
 // キーの値・入力した型式・AI の答えの文は、ログにも記録にも出さない。
 import Anthropic from "@anthropic-ai/sdk";
@@ -13,6 +17,8 @@ import Anthropic from "@anthropic-ai/sdk";
 export const AI_MODELS = {
   /** 型式から仕様を調べる（Web 検索＋取り出し）。値は人が仕様書と照らすまで「未照合」のまま。 */
   specLookup: "claude-sonnet-5-5",
+  /** 添付された仕様書の PDF から値を読み取る。値は人が仕様書と照らすまで「未照合」のまま。 */
+  specPdf: "claude-sonnet-5-5",
   /** 確定した割付の考察文。 */
   designCommentary: "claude-sonnet-5-5",
 } as const;
@@ -20,6 +26,7 @@ export const AI_MODELS = {
 export const AI_EFFORT = {
   specSearch: "high",
   specExtract: "medium",
+  specPdf: "high",
   designCommentary: "low",
 } as const;
 
@@ -27,7 +34,7 @@ export const AI_EFFORT = {
 export const KEY_STORE_SECRET_NAME = "SOLARCIRCUIT_ANTHROPIC_API_KEY";
 const API_BASE = "https://api.anthropic.com";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-const MAX_CONTINUATIONS = 2;
+const MAX_CONTINUATIONS = 3;
 
 export interface AiEnv {
   /** Secrets Store のバインディング（wrangler.jsonc の secrets_store_secrets）。先に読む。 */
@@ -138,6 +145,8 @@ export interface StructuredRequest {
   schema: Record<string, unknown>;
   maxTokens: number;
   timeoutMs: number;
+  /** 一緒に読ませる PDF（base64。改行なし）。user の文より前に置く。 */
+  pdfBase64?: string;
 }
 
 /** 構造化出力で1回呼ぶ。JSON を読んだ値（検証は呼び出し側）とトークン数を返す。 */
@@ -148,7 +157,15 @@ export async function callStructured(env: AiEnv, apiKey: string, request: Struct
       model: request.model,
       max_tokens: request.maxTokens,
       system: request.system,
-      messages: [{ role: "user", content: request.user }],
+      messages: [{
+        role: "user",
+        content: request.pdfBase64
+          ? [
+              { type: "document", source: { type: "base64", media_type: "application/pdf", data: request.pdfBase64 } },
+              { type: "text", text: request.user },
+            ]
+          : request.user,
+      }],
       output_config: { effort: request.effort, format: { type: "json_schema", schema: request.schema } },
       betas: [FALLBACK_BETA],
       fallbacks: "default",
@@ -172,22 +189,38 @@ export interface WebSearchRequest {
   system: string;
   user: string;
   maxUses: number;
+  /** Web fetch（検索で見つけたページ・PDF を開く）の回数の上限。0 なら付けない。 */
+  fetchMaxUses: number;
   maxTokens: number;
   timeoutMs: number;
 }
 
 export interface WebSearchResult {
   text: string;
-  /** 答えの引用に使われた URL（https だけ。重複なし）。 */
-  sources: { url: string; title: string }[];
+  /** 開いて読めたページ・PDF の URL と、答えの引用に使われた URL（https だけ。重複なし。開いたものが先）。 */
+  sources: { url: string; title: string; opened: boolean }[];
+  /** 開こうとしたが開けなかった回数（ページが無い・断られたなど）。 */
+  fetchFailures: number;
   usage: AiUsage;
 }
 
-/** Web 検索（web_search_20260318。コード実行の中では使わず直接呼ぶ）を付けて呼ぶ。答えは最後の検索結果より後ろの文。 */
+/**
+ * Web 検索（web_search_20260318）と Web fetch（web_fetch_20260318）を付けて呼ぶ（どちらもコード実行の中では使わず直接呼ぶ）。
+ * 答えは最後のツールの結果より後ろの文。
+ */
 export async function callWebSearch(env: AiEnv, apiKey: string, request: WebSearchRequest): Promise<WebSearchResult> {
   const client = clientFor(env, apiKey, request.timeoutMs);
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: request.user }];
   let usage = ZERO_USAGE;
+  const opened = new Map<string, string>();
+  let fetchFailures = 0;
+  const tools: Anthropic.Beta.BetaToolUnion[] = [{
+    type: "web_search_20260318", name: "web_search", max_uses: request.maxUses, allowed_callers: ["direct"],
+    user_location: { type: "approximate", country: "JP", timezone: "Asia/Tokyo" },
+  }];
+  if (request.fetchMaxUses > 0) {
+    tools.push({ type: "web_fetch_20260318", name: "web_fetch", max_uses: request.fetchMaxUses, allowed_callers: ["direct"] });
+  }
   for (let attempt = 0; ; attempt += 1) {
     let message: Anthropic.Beta.BetaMessage;
     try {
@@ -196,10 +229,7 @@ export async function callWebSearch(env: AiEnv, apiKey: string, request: WebSear
         max_tokens: request.maxTokens,
         system: request.system,
         messages,
-        tools: [{
-          type: "web_search_20260318", name: "web_search", max_uses: request.maxUses, allowed_callers: ["direct"],
-          user_location: { type: "approximate", country: "JP", timezone: "Asia/Tokyo" },
-        }],
+        tools,
         output_config: { effort: request.effort },
         betas: [FALLBACK_BETA],
         fallbacks: "default",
@@ -208,13 +238,28 @@ export async function callWebSearch(env: AiEnv, apiKey: string, request: WebSear
       throw failureOf(error, usage);
     }
     usage = addUsage(usage, usageOf(message));
+    // 開いたページは途中で止まった応答にも入るので、毎回集める。
+    for (const block of message.content) {
+      if (block.type !== "web_fetch_tool_result") continue;
+      const content = block.content;
+      if (content.type !== "web_fetch_result") {
+        fetchFailures += 1;
+        continue;
+      }
+      if (/^https:\/\//u.test(content.url) && !opened.has(content.url)) opened.set(content.url, content.content?.title ?? "");
+    }
     if (message.stop_reason === "pause_turn" && attempt < MAX_CONTINUATIONS) {
       // 止まった応答をそのまま送り返すと、サーバーが続きから再開する。
       messages.push({ role: "assistant", content: message.content as unknown as Anthropic.Beta.BetaContentBlockParam[] });
       continue;
     }
     finish(message, usage);
-    return { ...answerOf(message.content), usage };
+    const answer = answerOf(message.content);
+    const sources = [...opened].map(([url, title]) => ({ url, title, opened: true }));
+    for (const source of answer.sources) {
+      if (!opened.has(source.url)) sources.push({ ...source, opened: false });
+    }
+    return { text: answer.text, sources, fetchFailures, usage };
   }
 }
 

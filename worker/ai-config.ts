@@ -21,6 +21,7 @@ export async function aiConfig(request: Request, env: AiEnv & PortalEnv): Promis
   return json({
     uses: [
       { ...base, model: AI_MODELS.specLookup, effort: AI_EFFORT.specSearch },
+      { ...base, model: AI_MODELS.specPdf, effort: AI_EFFORT.specPdf },
       { ...base, model: AI_MODELS.designCommentary, effort: AI_EFFORT.designCommentary },
     ],
   });
